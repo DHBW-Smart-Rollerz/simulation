@@ -22,7 +22,7 @@ class CarSensorBridge(rclpy.node.Node):
 
         self.get_logger().info("CarSensorBridge initialized")
 
-    def load_ros_params(self):
+    def load_ros_params(self) -> None:
         """Gets the parameters from the ROS parameter server."""
         self.declare_parameters(
             namespace="",
@@ -35,7 +35,7 @@ class CarSensorBridge(rclpy.node.Node):
         self.velocity_topic = self.get_parameter("velocity_topic").value
         self.odom_topic = self.get_parameter("odom_topic").value
 
-    def init_publisher_and_subscriber(self):
+    def init_publisher_and_subscriber(self) -> None:
         """Initializes the subscribers and publishers."""
         self.odom_subscriber = self.create_subscription(
             nav_msgs.msg.Odometry,
@@ -49,12 +49,11 @@ class CarSensorBridge(rclpy.node.Node):
             qos_profile=1,
         )
 
-    def odom_callback(self, msg: nav_msgs.msg.Odometry):
-        """
-        Callback function for the odometry subscriber.
+    def odom_callback(self, msg: nav_msgs.msg.Odometry) -> None:
+        """Callback function for the odometry subscriber.
 
-        Arguments:
-            msg -- The received message.
+        Args:
+            msg: The received message.
         """
         velocity = msg.twist.twist.linear.x
 
@@ -63,12 +62,11 @@ class CarSensorBridge(rclpy.node.Node):
         self.velocity_publisher.publish(msg)
 
 
-def main(args=None):
-    """
-    Main function to start the CarSensorBridge.
+def main(args: list[str] | None = None) -> None:
+    """Main function to start the CarSensorBridge.
 
-    Keyword Arguments:
-        args -- Launch arguments (default: {None})
+    Args:
+        args: Command-line arguments passed to rclpy.init().
     """
     rclpy.init(args=args)
     node = CarSensorBridge()
