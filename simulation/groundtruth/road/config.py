@@ -16,6 +16,12 @@ class Config:
     # front face of its plate. Measured from the *_sign.dae meshes: the plate
     # sits on the model's -x side, its front face at x = -0.006 m.
     SIGN_PLATE_FRONT_OFFSET = 0.006
+    # Crosswalk (Reg. 5.7, Abb. 9): stripes are 400 mm long, the pedestrian
+    # waiting areas on both roadsides are 450 mm long and centred on the stripes.
+    CROSSWALK_STRIPE_LENGTH = 0.4
+    CROSSWALK_WAITING_AREA_LENGTH = 0.45
+    # 0.3 - 0.5 from the edge of the stripes according to regulations
+    CROSSWALK_SIGN_DISTANCE_INTERVALL = (0.3, 0.5)
 
     @staticmethod
     def _interpolate(interval, rand):
@@ -34,6 +40,10 @@ class Config:
     @staticmethod
     def get_prio_sign_dist(rand=0.5):
         return Config._interpolate(Config.PRIORITY_SIGN_DISTANCE_INTERVALL, rand)
+
+    @staticmethod
+    def get_crosswalk_sign_dist(rand=0.5):
+        return Config._interpolate(Config.CROSSWALK_SIGN_DISTANCE_INTERVALL, rand)
 
     @staticmethod
     def get_turn_sign_dist(rand=0.5):

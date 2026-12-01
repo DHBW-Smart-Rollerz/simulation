@@ -140,12 +140,13 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 - **Where:** [zebra_crossing.py:25-44](../simulation/groundtruth/road/sections/zebra_crossing.py#L25-L44)
 - **Problem:**
-  - The default `length` is **0.45 m**, but the stripes must be **400 mm** long (Reg. 5.7).
-  - Only one crosswalk sign is spawned, for the ego direction. Abb. 9 shows a sign for **each** direction, 300–500 mm before the crosswalk.
+  - The default `length` is **0.45 m**, and it sets both the section length and the stripe length. The stripes must be **400 mm** long (Reg. 5.7).
+  - The 0.45 m matches the pedestrian waiting areas (Abb. 9, ELEM-07), which are 450 mm long and centred on the stripes.
+  - Only one crosswalk sign is spawned, for the ego direction. Abb. 9 shows a sign for **each** direction, 300–500 mm before the edge of the stripes.
 - **To do:**
-  - Set the default `length=0.4`.
+  - Keep the section `length` at 0.45 m (the waiting-area length) and add a separate `stripe_length=0.4`, drawn centred in the section.
   - Add the second sign for the opposite direction (left side, rotated by π).
-  - Randomise the sign distance in 0.3–0.5 m.
+  - Randomise each sign distance in 0.3–0.5 m, measured from the edge of the stripes to the front face of the sign plate.
 
 ### FIX-06: Barred area stripes are too thin and only the right lane is supported (P1, S)
 
