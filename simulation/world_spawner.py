@@ -1,16 +1,16 @@
 import itertools
 import os
 
+import launch
 import numpy as np
 import rclpy
 import rclpy.node
 from ament_index_python.packages import get_package_share_directory
-
-import launch
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import PathJoinSubstitution
+
 from simulation.groundtruth.road import renderer, road
 
 
@@ -29,14 +29,16 @@ class WorldSpawner(rclpy.node.Node):
         self.load_ros_params()
         self.get_logger().info("WorldSpawner node initialized")
 
-        self.world_name = "smartrollerz"  # TODO
+        # TODO: read from a parameter; also hard-coded in world.sdf, the launch file
+        # and ros_gz_bridge.yaml
+        self.world_name = "smartrollerz"
 
         self.road = road.load(self.road_path)
         self.spawn_road()
         self.spawn_road_signs()
         self.spawn_obstacles()
 
-    def load_ros_params(self):
+    def load_ros_params(self) -> None:
         """Gets the parameters from the ROS parameter server."""
         self.declare_parameters(
             namespace="",
@@ -51,12 +53,12 @@ class WorldSpawner(rclpy.node.Node):
             "road.py",
         )
 
-    def spawn_road(self):
+    def spawn_road(self) -> None:
         """Spawns the road in the gazebo simulation."""
-        dir = os.path.dirname(self.road_path)
-        size = self.road.render_to_file(dir)
+        road_dir = os.path.dirname(self.road_path)
+        size = self.road.render_to_file(road_dir)
         image_path = os.path.join(
-            dir.split("/simulation/")[2],
+            road_dir.split("/simulation/")[2],
             f"{self.road._name}.png",
         )
 
@@ -97,10 +99,14 @@ class WorldSpawner(rclpy.node.Node):
             orientation=np.asarray([0.0, 0.0, 0.0]),
         )
 
-    def spawn_road_signs(self):
+    def spawn_road_signs(self) -> None:
         """Spawns the road signs in the gazebo simulation."""
-        # Get signs from the road sections and flatten the list with the sum() function
-        signs = sum([section.traffic_signs for section in self.road.sections], [])
+        # Get signs from the road sections and flatten the list
+        signs = list(
+            itertools.chain.from_iterable(
+                section.traffic_signs for section in self.road.sections
+            )
+        )
 
         # Group the signs by their id
         signs.sort(key=lambda sign: sign.kind.id_)
@@ -123,10 +129,14 @@ class WorldSpawner(rclpy.node.Node):
                     orientation=np.asarray([0.0, 0.0, sign.orientation]),
                 )
 
-    def spawn_obstacles(self):
+    def spawn_obstacles(self) -> None:
         """Spawns the obstacles in the gazebo simulation."""
-        # Get obstacles from the road sections and flatten the list with sum() function
-        obstacles = sum([section.obstacles for section in self.road.sections], [])
+        # Get obstacles from the road sections and flatten the list
+        obstacles = list(
+            itertools.chain.from_iterable(
+                section.obstacles for section in self.road.sections
+            )
+        )
 
         for idx, obstacle in enumerate(obstacles):
             name = f"obstacle_{idx}"
@@ -150,9 +160,8 @@ class WorldSpawner(rclpy.node.Node):
         name: str,
         position: np.ndarray = None,
         orientation: np.ndarray = None,
-    ):
-        """
-        Spawn a model in Gazebo.
+    ) -> None:
+        """Spawn a model in Gazebo.
 
         Args:
             model: Path to the URDF/SDF model file or xml string of the model.
@@ -191,12 +200,11 @@ class WorldSpawner(rclpy.node.Node):
         ls.run()
 
 
-def main(args=None):
-    """
-    Main function to start the WorldSpawner.
+def main(args: list[str] | None = None) -> None:
+    """Main function to start the WorldSpawner.
 
-    Keyword Arguments:
-        args -- Launch arguments (default: {None})
+    Args:
+        args: Command-line arguments passed to rclpy.init().
     """
     rclpy.init(args=args)
     node = WorldSpawner()
