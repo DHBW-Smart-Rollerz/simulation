@@ -8,3 +8,9 @@ extend = "../../ruff.toml"
 extend-exclude = ["simulation/groundtruth"]
 # Also honor the exclude when a file path is passed explicitly (editor, pre-commit).
 force-exclude = true
+
+[lint]
+# os.path is the usual style in ROS 2 launch files and setup.py, and the paths here are
+# passed on as strings (launch arguments, setuptools, road.load, str.split), so
+# switching to pathlib would only add str() wrappers without any benefit.
+extend-ignore = ["PTH"]
