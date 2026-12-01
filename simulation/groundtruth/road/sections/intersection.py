@@ -190,10 +190,20 @@ class Intersection(RoadSection):
     # all center_points for signs and surface markings are defined in
     # the local coordinate system!
     # move cp_surface by Config.TURN_SF_MARK_WIDTH/2 because of rendering
-    # TODO remove magic number sign length (0.1), determine real length
+    @staticmethod
+    def _sign_pole_dist(sign_dist):
+        """Distance from the intersection edge to the sign's pole center.
+
+        ``sign_dist`` is measured to the front face of the sign plate. In every
+        ``cp_sign_*`` placement the plate faces the approaching car, i.e. it
+        sits on the side of the pole away from the intersection, so the pole
+        has to be ``Config.SIGN_PLATE_FRONT_OFFSET`` closer to the intersection.
+        """
+        return sign_dist - Config.SIGN_PLATE_FRONT_OFFSET
+
     def cp_sign_south(self, sign_dist):
         return Vector(self.z - self.x + self.u) - Vector(
-            0.1 + sign_dist, Config.get_sign_road_padding()
+            self._sign_pole_dist(sign_dist), Config.get_sign_road_padding()
         )
 
     def cp_surface_south(self):
@@ -204,7 +214,7 @@ class Intersection(RoadSection):
     def cp_sign_west(self, sign_dist):
         return (
             Vector(self.z - self.x - self.u)
-            - Vector((0.1 + sign_dist) * 1 / abs(self.u) * self.u)
+            - Vector(self._sign_pole_dist(sign_dist) * 1 / abs(self.u) * self.u)
             - Vector(Config.get_sign_road_padding() * 1 / abs(self.v) * self.v)
         )
 
@@ -222,13 +232,13 @@ class Intersection(RoadSection):
 
     def cp_sign_north(self, sign_dist):
         return Vector(self.z + self.x - self.u) + Vector(
-            0.1 + sign_dist, Config.get_sign_road_padding()
+            self._sign_pole_dist(sign_dist), Config.get_sign_road_padding()
         )
 
     def cp_sign_east(self, sign_dist):
         return (
             Vector(self.z + self.x + self.u)
-            + Vector((0.1 + sign_dist) * 1 / abs(self.u) * self.u)
+            + Vector(self._sign_pole_dist(sign_dist) * 1 / abs(self.u) * self.u)
             + Vector(Config.get_sign_road_padding() * 1 / abs(self.v) * self.v)
         )
 

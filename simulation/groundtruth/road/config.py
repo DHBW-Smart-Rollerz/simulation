@@ -12,6 +12,10 @@ class Config:
     SURFACE_MARKING_DISTANCE_INTERVALL = (0.05, 0.25)
     # 0.075 - 0.125 according to regulations
     SIGN_ROAD_PADDING_INTERVALL = (0.075, 0.125)
+    # Distance from a sign model's origin (pole center at ground level) to the
+    # front face of its plate. Measured from the *_sign.dae meshes: the plate
+    # sits on the model's -x side, its front face at x = -0.006 m.
+    SIGN_PLATE_FRONT_OFFSET = 0.006
 
     @staticmethod
     def _interpolate(interval, rand):
