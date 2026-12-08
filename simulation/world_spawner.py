@@ -3,21 +3,30 @@ import math
 import os
 import time
 
+import launch
 import numpy as np
 import rclpy
 import rclpy.node
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Pose
-from ros_gz_interfaces.msg import EntityFactory
-from ros_gz_interfaces.srv import SpawnEntity
-
-import launch
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import PathJoinSubstitution
+from rclpy.task import Future
+from ros_gz_interfaces.msg import Entity, EntityFactory
+from ros_gz_interfaces.srv import SetEntityPose, SpawnEntity
+
 from simulation.groundtruth.road import renderer, road
+from simulation.groundtruth.road.dynamic_obstacles import (
+    DynamicObstacleController,
+    RoutePoint,
+    generate_obstacle_placements,
+    select_authored_obstacles,
+)
 from simulation.groundtruth.road.render_cache import render_to_file_cached
+
+POSE_UPDATE_EPSILON = 0.001
 
 
 class WorldSpawner(rclpy.node.Node):
@@ -46,9 +55,12 @@ class WorldSpawner(rclpy.node.Node):
 
         road_load_started = time.perf_counter()
         self.road = road.load(self.road_path)
+        self.dynamic_pose_client = None
+        self.dynamic_pose_requests = set()
+        self.dynamic_heights = {}
+        self.dynamic_pose_sent = {}
         self.get_logger().info(
-            "PERF road_load_s="
-            f"{time.perf_counter() - road_load_started:.3f}"
+            f"PERF road_load_s={time.perf_counter() - road_load_started:.3f}"
         )
 
         spawn_started = time.perf_counter()
@@ -73,8 +85,28 @@ class WorldSpawner(rclpy.node.Node):
                 ("road_render_mode", "cached"),
                 ("entity_spawn_mode", "service"),
                 ("spawn_concurrency", 4),
+                ("static_obstacle_count", 0),
+                ("dynamic_obstacle_count", 0),
+                ("randomize_dynamic_start", True),
             ],
         )
+
+        self.static_obstacle_count = self.get_parameter("static_obstacle_count").value
+        self.dynamic_obstacle_count = self.get_parameter("dynamic_obstacle_count").value
+        self.randomize_dynamic_start = self.get_parameter(
+            "randomize_dynamic_start"
+        ).value
+        if (
+            isinstance(self.static_obstacle_count, bool)
+            or not isinstance(self.static_obstacle_count, int)
+            or self.static_obstacle_count < 0
+            or isinstance(self.dynamic_obstacle_count, bool)
+            or not isinstance(self.dynamic_obstacle_count, int)
+            or self.dynamic_obstacle_count < 0
+        ):
+            raise ValueError("Obstacle counts must be non-negative integers")
+        if not isinstance(self.randomize_dynamic_start, bool):
+            raise TypeError("randomize_dynamic_start must be a boolean")
 
         self.road_path = os.path.join(
             self.package_share_path,
@@ -96,8 +128,7 @@ class WorldSpawner(rclpy.node.Node):
         self.spawn_concurrency = self.get_parameter("spawn_concurrency").value
         if self.spawn_concurrency < 1:
             raise ValueError(
-                "spawn_concurrency must be at least 1, "
-                f"got {self.spawn_concurrency!r}"
+                f"spawn_concurrency must be at least 1, got {self.spawn_concurrency!r}"
             )
 
     def spawn_road(self):
@@ -191,8 +222,9 @@ class WorldSpawner(rclpy.node.Node):
 
     def spawn_obstacles(self):
         """Spawns the obstacles in the gazebo simulation."""
-        # Get obstacles from the road sections and flatten the list with sum() function
-        obstacles = sum([section.obstacles for section in self.road.sections], [])
+        obstacles = [
+            obstacle for section in self.road.sections for obstacle in section.obstacles
+        ]
 
         for idx, obstacle in enumerate(obstacles):
             name = f"obstacle_{idx}"
@@ -200,6 +232,7 @@ class WorldSpawner(rclpy.node.Node):
                 obstacle_size=np.array(
                     [obstacle.depth, obstacle.width, obstacle.height]
                 ),
+                is_static=True,
             )
             self.spawn_model(
                 model=xml,
@@ -209,6 +242,104 @@ class WorldSpawner(rclpy.node.Node):
                 ),
                 orientation=np.asarray([0.0, 0.0, obstacle.orientation]),
             )
+
+        placements = generate_obstacle_placements(
+            self.road,
+            self.static_obstacle_count,
+            self.dynamic_obstacle_count,
+        )
+        dynamic_names = []
+        generated_static_index = 0
+        dynamic_index = 0
+        for placement in placements:
+            is_dynamic = placement.dynamic
+            name = (
+                f"dynamic_obstacle_{dynamic_index}"
+                if is_dynamic
+                else f"generated_obstacle_{generated_static_index}"
+            )
+            if is_dynamic:
+                dynamic_names.append(name)
+                self.dynamic_heights[name] = placement.height / 2
+                dynamic_index += 1
+            else:
+                generated_static_index += 1
+            xml = renderer.obstacle.generate_sdf_model(
+                obstacle_size=np.array(
+                    [placement.length, placement.width, placement.height]
+                ),
+                is_static=not is_dynamic,
+            )
+            self.spawn_model(
+                model=xml,
+                name=name,
+                position=np.asarray([placement.x, placement.y, placement.z]),
+                orientation=np.asarray([0.0, 0.0, placement.yaw]),
+            )
+
+        if dynamic_names:
+            self.dynamic_motion = DynamicObstacleController(
+                self.road, placements, dynamic_names
+            )
+            dynamic_pose_client = self.create_client(
+                SetEntityPose,
+                f"/world/{self.world_name}/set_pose",
+            )
+            if not dynamic_pose_client.wait_for_service(timeout_sec=10.0):
+                raise RuntimeError(
+                    "Gazebo set_pose service is unavailable for dynamic obstacles"
+                )
+            self.dynamic_pose_client = dynamic_pose_client
+            self.create_timer(0.05, self.update_dynamic_obstacles)
+
+    def update_dynamic_obstacles(self):
+        """Move dynamic models along the seeded right-lane road route."""
+        if self.dynamic_pose_client is None:
+            return
+        sim_time = self.get_clock().now().nanoseconds / 1e9
+        updates = self.dynamic_motion.advance(sim_time)
+        for name, point in updates.items():
+            if name in self.dynamic_pose_requests:
+                continue
+            previous = self.dynamic_pose_sent.get(name)
+            if (
+                previous is not None
+                and math.hypot(point.x - previous.x, point.y - previous.y)
+                < POSE_UPDATE_EPSILON
+                and abs(math.remainder(point.yaw - previous.yaw, 2 * math.pi))
+                < POSE_UPDATE_EPSILON
+            ):
+                continue
+            request = SetEntityPose.Request()
+            request.entity.name = name
+            request.entity.type = Entity.MODEL
+            request.pose.position.x = point.x
+            request.pose.position.y = point.y
+            request.pose.position.z = self.dynamic_heights[name]
+            request.pose.orientation.z = math.sin(point.yaw / 2)
+            request.pose.orientation.w = math.cos(point.yaw / 2)
+            self.dynamic_pose_requests.add(name)
+            future = self.dynamic_pose_client.call_async(request)
+            future.add_done_callback(
+                lambda result, entity_name=name, pose=point: self._pose_request_done(
+                    entity_name, pose, result
+                )
+            )
+
+    def _pose_request_done(self, name: str, pose: RoutePoint, future: Future) -> None:
+        self.dynamic_pose_requests.discard(name)
+        try:
+            response = future.result()
+        except Exception as error:
+            self.get_logger().error(f"Failed to update {name}: {error}")
+            return
+        if response is None:
+            self.get_logger().error(f"Gazebo returned no pose response for {name}")
+            return
+        if not response.success:
+            self.get_logger().warning(f"Gazebo rejected pose update for {name}")
+            return
+        self.dynamic_pose_sent[name] = pose
 
     def spawn_model(
         self,
@@ -330,9 +461,7 @@ class WorldSpawner(rclpy.node.Node):
             for name, future in futures:
                 rclpy.spin_until_future_complete(self, future, timeout_sec=30.0)
                 if not future.done():
-                    raise TimeoutError(
-                        f"Timed out spawning Gazebo entity {name!r}"
-                    )
+                    raise TimeoutError(f"Timed out spawning Gazebo entity {name!r}")
 
                 response = future.result()
                 if response is None or not response.success:

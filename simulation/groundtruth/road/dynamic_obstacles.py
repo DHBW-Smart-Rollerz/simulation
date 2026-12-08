@@ -2,6 +2,7 @@
 
 import math
 import random
+from bisect import bisect_right
 from dataclasses import dataclass
 
 from shapely.geometry import Point as ShapelyPoint
@@ -16,6 +17,8 @@ MIN_OBSTACLE_LENGTH = 0.1
 MAX_GENERATED_OBSTACLE_LENGTH = 0.4
 ROUTE_SAMPLE_DISTANCE = 0.05
 SECTION_END_MARGIN = 0.3
+TEMPORARY_STOP_PERIOD = 25.0
+TEMPORARY_STOP_DURATION = 4.0
 
 _ORDINARY_SECTION_TYPES = {
     "CubicBezier",
@@ -49,6 +52,16 @@ class ObstaclePlacement:
     length: float
     width: float
     height: float
+    right_lane: bool
+    speed: float = 0.6
+    pause_phase: float = 0.0
+
+
+@dataclass
+class _DynamicState:
+    name: str
+    placement: ObstaclePlacement
+    progress: float = 0.0
 
 
 def build_road_route(road) -> tuple[RoutePoint, ...]:
@@ -162,11 +175,8 @@ def _sample_placement(road, sections, reserved, dynamic, rng):
         ):
             continue
 
-        lateral_offset = (
-            -Config.road_width / 2
-            if dynamic
-            else rng.choice((-Config.road_width / 2, Config.road_width / 2))
-        )
+        right_lane = dynamic or rng.choice((True, False))
+        lateral_offset = -Config.road_width / 2 if right_lane else Config.road_width / 2
         return ObstaclePlacement(
             dynamic=dynamic,
             track_distance=track_distance,
@@ -177,8 +187,181 @@ def _sample_placement(road, sections, reserved, dynamic, rng):
             length=length,
             width=width,
             height=height,
+            right_lane=right_lane,
+            speed=rng.uniform(0.2, 0.6) if dynamic else 0.0,
+            pause_phase=rng.uniform(0.0, TEMPORARY_STOP_PERIOD) if dynamic else 0.0,
         )
     return None
+
+
+class DynamicObstacleController:
+    """Advance dynamic obstacles along the right lane using simulation time."""
+
+    def __init__(self, road, placements, names):
+        self.route = build_road_route(road)
+        self.route_distances = [point.track_distance for point in self.route]
+        self.route_length = road.length
+        self.closed = _is_closed(road)
+        self.last_time = None
+        self.states = [
+            _DynamicState(name, placement)
+            for name, placement in zip(
+                names,
+                (placement for placement in placements if placement.dynamic),
+                strict=True,
+            )
+        ]
+        self.states.sort(key=lambda state: state.placement.track_distance)
+        self.static_blockers = self._static_blockers(road, placements)
+
+    def advance(self, sim_time: float) -> dict[str, RoutePoint]:
+        """Advance models by at most their configured speed for elapsed sim time."""
+        if self.last_time is None:
+            self.last_time = sim_time
+            return {}
+        elapsed = max(0.0, sim_time - self.last_time)
+        self.last_time = sim_time
+        if elapsed == 0.0:
+            return {}
+
+        candidates = {}
+        for state in self.states:
+            old_time = self.last_time - elapsed
+            old_motion_time = self._motion_time(old_time, state.placement.pause_phase)
+            new_motion_time = self._motion_time(sim_time, state.placement.pause_phase)
+            candidates[state.name] = state.progress + state.placement.speed * max(
+                0.0, new_motion_time - old_motion_time
+            )
+
+        for index in range(len(self.states) - 1, -1, -1):
+            state = self.states[index]
+            progress = candidates[state.name]
+            progress = min(progress, self._progress_before_static(state, progress))
+            if len(self.states) > 1 and (index < len(self.states) - 1 or self.closed):
+                leader = self.states[(index + 1) % len(self.states)]
+                leader_progress = leader.progress
+                if self.closed and index == len(self.states) - 1:
+                    leader_progress += self.route_length
+                safe_gap = (
+                    MIN_OBSTACLE_SPACING
+                    + (state.placement.length + leader.placement.length) / 2
+                )
+                max_progress = (
+                    leader.placement.track_distance
+                    + leader_progress
+                    - state.placement.track_distance
+                    - safe_gap
+                )
+                progress = min(progress, max(state.progress, max_progress))
+            state.progress = max(state.progress, progress)
+
+        return {
+            state.name: self._point_at(self._route_distance(state))
+            for state in self.states
+        }
+
+    @staticmethod
+    def _motion_time(sim_time, phase):
+        shifted = max(0.0, sim_time + phase)
+        completed_periods = math.floor(shifted / TEMPORARY_STOP_PERIOD)
+        period_time = shifted % TEMPORARY_STOP_PERIOD
+        return completed_periods * (
+            TEMPORARY_STOP_PERIOD - TEMPORARY_STOP_DURATION
+        ) + max(0.0, period_time - TEMPORARY_STOP_DURATION)
+
+    def _progress_before_static(self, state, candidate_progress):
+        start = state.placement.track_distance
+        current_distance = start + state.progress
+        safe_gap = MIN_OBSTACLE_SPACING + state.placement.length / 2
+        maximum_progress = candidate_progress
+        for blocker_distance, blocker_half_length in self.static_blockers:
+            if self.closed:
+                laps = math.floor(
+                    (current_distance - blocker_distance) / self.route_length
+                )
+                blocker_ahead = blocker_distance + max(0, laps) * self.route_length
+                if blocker_ahead < current_distance:
+                    blocker_ahead += self.route_length
+            else:
+                blocker_ahead = blocker_distance
+                if blocker_ahead < current_distance:
+                    continue
+            maximum_progress = min(
+                maximum_progress,
+                max(
+                    state.progress,
+                    blocker_ahead - safe_gap - blocker_half_length - start,
+                ),
+            )
+        if not self.closed:
+            maximum_progress = min(maximum_progress, self.route_length - start)
+        return maximum_progress
+
+    def _route_distance(self, state):
+        distance = state.placement.track_distance + state.progress
+        if self.closed:
+            return distance % self.route_length
+        return min(distance, self.route_length)
+
+    def _point_at(self, distance):
+        index = bisect_right(self.route_distances, distance)
+        if index == 0:
+            return self.route[0]
+        if index >= len(self.route):
+            return self.route[-1]
+        previous = self.route[index - 1]
+        following = self.route[index]
+        fraction = (distance - previous.track_distance) / (
+            following.track_distance - previous.track_distance
+        )
+        yaw_delta = math.remainder(following.yaw - previous.yaw, 2 * math.pi)
+        return RoutePoint(
+            track_distance=distance,
+            x=previous.x + fraction * (following.x - previous.x),
+            y=previous.y + fraction * (following.y - previous.y),
+            yaw=previous.yaw + fraction * yaw_delta,
+        )
+
+    @staticmethod
+    def _static_blockers(road, placements):
+        blockers = [
+            (placement.track_distance, placement.length / 2)
+            for placement in placements
+            if not placement.dynamic and placement.right_lane
+        ]
+        for section in road.sections:
+            for obstacle in section.obstacles:
+                distance, half_length, right_lane = _obstacle_track_position(
+                    section, obstacle
+                )
+                if right_lane:
+                    blockers.append((distance, half_length))
+        return blockers
+
+
+def _obstacle_track_position(section, obstacle):
+    center = obstacle.center
+    line = section.middle_line
+    section_distance = line._linestring.project(ShapelyPoint(center.x, center.y))
+    road_pose = line.interpolate_pose(arc_length=section_distance)
+    yaw = road_pose.get_angle()
+    right_offset = (center.x - road_pose.position.x) * math.sin(yaw) - (
+        center.y - road_pose.position.y
+    ) * math.cos(yaw)
+    angle_delta = obstacle.orientation - yaw
+    half_width = (
+        obstacle.width * abs(math.cos(angle_delta))
+        + obstacle.depth * abs(math.sin(angle_delta))
+    ) / 2
+    intersects_right_lane = (
+        right_offset + half_width >= 0
+        and right_offset - half_width <= Config.road_width
+    )
+    return (
+        section.prev_length + section_distance,
+        obstacle.depth / 2,
+        intersects_right_lane,
+    )
 
 
 def _track_distance(first, second, total_length, closed):

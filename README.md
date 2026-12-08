@@ -34,6 +34,11 @@ To launch the simulation environment, execute the following command. This will s
 ```bash
     ros2 launch simulation simulation.launch.py
 ``` 
+Additional static and dynamic obstacles can be requested at startup. Counts are
+additional to obstacles defined in the selected road and default to zero:
+```bash
+ros2 launch simulation simulation.launch.py static_obstacle_count:=2 dynamic_obstacle_count:=1
+```
 After that you can start the rest of the smarty software stack if needed. No other commands are needed for mocking the actual car with the simulation. The simulation is a "drop-in" replacement for the actual smarty.
 
 **Run smarty software stack:**

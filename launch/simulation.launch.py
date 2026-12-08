@@ -15,6 +15,7 @@ from launch.substitutions import (
     PythonExpression,
 )
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -41,6 +42,23 @@ def generate_launch_description():
                 "keyboard_control",
                 default_value="false",
                 description="Activate keyboard control.",
+            ),
+            DeclareLaunchArgument(
+                "static_obstacle_count",
+                default_value="0",
+                description=(
+                    "Total non-parking static obstacles; authored obstacles count."
+                ),
+            ),
+            DeclareLaunchArgument(
+                "dynamic_obstacle_count",
+                default_value="0",
+                description="Number of dynamic obstacles to spawn.",
+            ),
+            DeclareLaunchArgument(
+                "randomize_dynamic_start",
+                default_value="true",
+                description="Randomize dynamic obstacle starting positions.",
             ),
             DeclareLaunchArgument(
                 "headless",
@@ -117,6 +135,7 @@ def generate_launch_description():
                 executable="parameter_bridge",
                 arguments=[
                     "/world/smartrollerz/create@ros_gz_interfaces/srv/SpawnEntity",
+                    "/world/smartrollerz/set_pose@ros_gz_interfaces/srv/SetEntityPose",
                 ],
                 parameters=[
                     {
@@ -161,6 +180,19 @@ def generate_launch_description():
                         "road_render_mode": LaunchConfiguration("road_render_mode"),
                         "entity_spawn_mode": LaunchConfiguration("entity_spawn_mode"),
                         "spawn_concurrency": LaunchConfiguration("spawn_concurrency"),
+                        "static_obstacle_count": ParameterValue(
+                            LaunchConfiguration("static_obstacle_count"),
+                            value_type=int,
+                        ),
+                        "dynamic_obstacle_count": ParameterValue(
+                            LaunchConfiguration("dynamic_obstacle_count"),
+                            value_type=int,
+                        ),
+                        "randomize_dynamic_start": ParameterValue(
+                            LaunchConfiguration("randomize_dynamic_start"),
+                            value_type=bool,
+                        ),
+                        "use_sim_time": True,
                     },
                 ],
                 prefix=[python_executable],
