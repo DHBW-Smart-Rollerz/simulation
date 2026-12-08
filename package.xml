@@ -13,7 +13,6 @@
   <depend>setup_utils</depend>
   <depend>ros_gz_interfaces</depend>
   <depend>ros_gz_sim</depend>
-  <exec_depend>ros_gz_interfaces</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
