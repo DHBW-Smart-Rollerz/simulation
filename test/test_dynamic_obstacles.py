@@ -4,11 +4,14 @@ import numpy as np
 import pytest
 from shapely.geometry import Point as ShapelyPoint
 from simulation.groundtruth.road.dynamic_obstacles import (
+    MAX_DYNAMIC_OBSTACLE_SPEED,
     MAX_OBSTACLE_HEIGHT,
     MAX_OBSTACLE_WIDTH,
+    MAX_TEMPORARY_STOP_INTERVAL,
     MIN_OBSTACLE_HEIGHT,
     MIN_OBSTACLE_SPACING,
     MIN_OBSTACLE_WIDTH,
+    MIN_TEMPORARY_STOP_INTERVAL,
     DynamicObstacleController,
     ObstaclePlacement,
     build_road_route,
@@ -114,7 +117,9 @@ def test_motion_obeys_speed_limit_and_temporary_stop():
     placement = replace(
         generate_obstacle_placements(road, 0, 1)[0],
         track_distance=1.0,
-        speed=0.6,
+        speed=MAX_DYNAMIC_OBSTACLE_SPEED,
+        pause_interval=25.0,
+        pause_duration=4.0,
         pause_phase=0.0,
     )
     controller = DynamicObstacleController(road, [placement], ["dynamic_0"])
@@ -124,7 +129,10 @@ def test_motion_obeys_speed_limit_and_temporary_stop():
     assert paused.track_distance == pytest.approx(placement.track_distance)
 
     moving = controller.advance(7.0)["dynamic_0"]
-    assert moving.track_distance - paused.track_distance <= 0.6 * 5.0
+    assert (
+        moving.track_distance - paused.track_distance
+        <= MAX_DYNAMIC_OBSTACLE_SPEED * 5.0
+    )
     assert moving.track_distance - paused.track_distance == pytest.approx(1.8)
 
 
@@ -274,3 +282,22 @@ def test_randomized_dynamic_start_varies_across_runs():
     )[0]
 
     assert first.track_distance != second.track_distance
+
+
+def test_dynamic_speed_is_fixed_and_pause_intervals_are_randomized():
+    placements = generate_obstacle_placements(
+        make_road(), 0, 3, randomize_dynamic_start=False
+    )
+    dynamic_obstacles = [placement for placement in placements if placement.dynamic]
+    pause_intervals = {placement.pause_interval for placement in dynamic_obstacles}
+
+    assert all(
+        placement.speed == MAX_DYNAMIC_OBSTACLE_SPEED for placement in dynamic_obstacles
+    )
+    assert all(
+        MIN_TEMPORARY_STOP_INTERVAL
+        <= placement.pause_interval
+        <= MAX_TEMPORARY_STOP_INTERVAL
+        for placement in dynamic_obstacles
+    )
+    assert len(pause_intervals) > 1

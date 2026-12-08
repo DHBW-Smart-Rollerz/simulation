@@ -18,8 +18,11 @@ MIN_OBSTACLE_LENGTH = 0.1
 MAX_GENERATED_OBSTACLE_LENGTH = 0.4
 ROUTE_SAMPLE_DISTANCE = 0.05
 SECTION_END_MARGIN = 0.3
-TEMPORARY_STOP_PERIOD = 25.0
-TEMPORARY_STOP_DURATION = 4.0
+MAX_DYNAMIC_OBSTACLE_SPEED = 0.6
+MIN_TEMPORARY_STOP_INTERVAL = 15.0
+MAX_TEMPORARY_STOP_INTERVAL = 35.0
+MIN_TEMPORARY_STOP_DURATION = 2.0
+MAX_TEMPORARY_STOP_DURATION = 5.0
 
 _ORDINARY_SECTION_TYPES = {
     "CubicBezier",
@@ -54,7 +57,9 @@ class ObstaclePlacement:
     width: float
     height: float
     right_lane: bool
-    speed: float = 0.6
+    speed: float = MAX_DYNAMIC_OBSTACLE_SPEED
+    pause_interval: float = 25.0
+    pause_duration: float = 4.0
     pause_phase: float = 0.0
 
 
@@ -222,6 +227,16 @@ def _sample_placement(road, sections, reserved, dynamic, rng):
 
         right_lane = dynamic or rng.choice((True, False))
         lateral_offset = -Config.road_width / 2 if right_lane else Config.road_width / 2
+        pause_interval = (
+            rng.uniform(MIN_TEMPORARY_STOP_INTERVAL, MAX_TEMPORARY_STOP_INTERVAL)
+            if dynamic
+            else 0.0
+        )
+        pause_duration = (
+            rng.uniform(MIN_TEMPORARY_STOP_DURATION, MAX_TEMPORARY_STOP_DURATION)
+            if dynamic
+            else 0.0
+        )
         return ObstaclePlacement(
             dynamic=dynamic,
             track_distance=track_distance,
@@ -233,8 +248,10 @@ def _sample_placement(road, sections, reserved, dynamic, rng):
             width=width,
             height=height,
             right_lane=right_lane,
-            speed=rng.uniform(0.2, 0.6) if dynamic else 0.0,
-            pause_phase=rng.uniform(0.0, TEMPORARY_STOP_PERIOD) if dynamic else 0.0,
+            speed=MAX_DYNAMIC_OBSTACLE_SPEED if dynamic else 0.0,
+            pause_interval=pause_interval,
+            pause_duration=pause_duration,
+            pause_phase=rng.uniform(0.0, pause_interval) if dynamic else 0.0,
         )
     return None
 
@@ -274,8 +291,8 @@ class DynamicObstacleController:
         candidates = {}
         for state in self.states:
             old_time = self.last_time - elapsed
-            old_motion_time = self._motion_time(old_time, state.placement.pause_phase)
-            new_motion_time = self._motion_time(sim_time, state.placement.pause_phase)
+            old_motion_time = self._motion_time(state.placement, old_time)
+            new_motion_time = self._motion_time(state.placement, sim_time)
             candidates[state.name] = state.progress + state.placement.speed * max(
                 0.0, new_motion_time - old_motion_time
             )
@@ -308,13 +325,13 @@ class DynamicObstacleController:
         }
 
     @staticmethod
-    def _motion_time(sim_time, phase):
-        shifted = max(0.0, sim_time + phase)
-        completed_periods = math.floor(shifted / TEMPORARY_STOP_PERIOD)
-        period_time = shifted % TEMPORARY_STOP_PERIOD
+    def _motion_time(placement, sim_time):
+        shifted = max(0.0, sim_time + placement.pause_phase)
+        completed_periods = math.floor(shifted / placement.pause_interval)
+        period_time = shifted % placement.pause_interval
         return completed_periods * (
-            TEMPORARY_STOP_PERIOD - TEMPORARY_STOP_DURATION
-        ) + max(0.0, period_time - TEMPORARY_STOP_DURATION)
+            placement.pause_interval - placement.pause_duration
+        ) + max(0.0, period_time - placement.pause_duration)
 
     def _progress_before_static(self, state, candidate_progress):
         start = state.placement.track_distance
