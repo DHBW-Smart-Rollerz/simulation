@@ -391,7 +391,7 @@ class DynamicObstacleController:
         blockers = [
             (placement.track_distance, placement.length / 2)
             for placement in placements
-            if not placement.dynamic
+            if not placement.dynamic and placement.right_lane
         ]
         for section in road.sections:
             for obstacle in section.obstacles:
@@ -400,8 +400,11 @@ class DynamicObstacleController:
                     and id(obstacle) not in authored_obstacle_ids
                 ):
                     continue
-                distance, half_length, _ = _obstacle_track_position(section, obstacle)
-                blockers.append((distance, half_length))
+                distance, half_length, right_lane = _obstacle_track_position(
+                    section, obstacle
+                )
+                if right_lane:
+                    blockers.append((distance, half_length))
         return blockers
 
 
