@@ -11,6 +11,7 @@ from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description() -> LaunchDescription:
@@ -36,6 +37,16 @@ def generate_launch_description() -> LaunchDescription:
                 "keyboard_control",
                 default_value="false",
                 description="Activate keyboard control.",
+            ),
+            DeclareLaunchArgument(
+                "static_obstacle_count",
+                default_value="0",
+                description="Number of additional static obstacles to spawn.",
+            ),
+            DeclareLaunchArgument(
+                "dynamic_obstacle_count",
+                default_value="0",
+                description="Number of additional dynamic obstacles to spawn.",
             ),
             DeclareLaunchArgument(
                 "params_file",
@@ -78,6 +89,9 @@ def generate_launch_description() -> LaunchDescription:
                         "qos_overrides./tf.publisher.durability": "transient_local",
                     }
                 ],
+                arguments=[
+                    "/world/smartrollerz/set_pose@ros_gz_interfaces/srv/SetEntityPose"
+                ],
                 output="screen",
             ),
             Node(
@@ -110,6 +124,17 @@ def generate_launch_description() -> LaunchDescription:
                 name="world_spawner",
                 parameters=[
                     params_file,
+                    {
+                        "static_obstacle_count": ParameterValue(
+                            LaunchConfiguration("static_obstacle_count"),
+                            value_type=int,
+                        ),
+                        "dynamic_obstacle_count": ParameterValue(
+                            LaunchConfiguration("dynamic_obstacle_count"),
+                            value_type=int,
+                        ),
+                        "use_sim_time": True,
+                    },
                 ],
                 prefix=[python_executable],
             ),

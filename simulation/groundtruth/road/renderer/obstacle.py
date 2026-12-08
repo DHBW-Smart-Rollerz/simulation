@@ -1,11 +1,12 @@
 import numpy as np
 
 
-def generate_sdf_model(obstacle_size: np.ndarray):
+def generate_sdf_model(obstacle_size: np.ndarray, is_static: bool = True):
     """Generates an SDF string for a obstacle model.
 
     Args:
         obstacle_size (np.ndarray): The size of the obstacle as a numpy array [x, y, z].
+        is_static (bool): Whether the obstacle should be fixed in the world.
 
     Returns:
         str: The generated SDF string.
@@ -13,6 +14,7 @@ def generate_sdf_model(obstacle_size: np.ndarray):
     return """
         <sdf version="1.8">
         <model name='model'>
+            {static_tag}
             <link name='link'>
                 <inertial>
                     <mass>1</mass>
@@ -49,6 +51,7 @@ def generate_sdf_model(obstacle_size: np.ndarray):
         </model>
         </sdf>
         """.format(
+        static_tag="<static>true</static>" if is_static else "",
         size_x=obstacle_size[0],
         size_y=obstacle_size[1],
         size_z=obstacle_size[2],

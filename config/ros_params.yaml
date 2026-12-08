@@ -18,6 +18,8 @@ car_sensor_bridge:
 world_spawner:
   ros__parameters:
     road: "models/roads/default_road"
+    static_obstacle_count: 0
+    dynamic_obstacle_count: 0
 
 keyboard_control:
   ros__parameters:

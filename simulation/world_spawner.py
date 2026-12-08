@@ -1,4 +1,5 @@
 import itertools
+import math
 import os
 
 import launch
@@ -10,8 +11,18 @@ from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import PathJoinSubstitution
+from rclpy.task import Future
+from ros_gz_interfaces.msg import Entity
+from ros_gz_interfaces.srv import SetEntityPose
 
 from simulation.groundtruth.road import renderer, road
+from simulation.groundtruth.road.dynamic_obstacles import (
+    DynamicObstacleController,
+    RoutePoint,
+    generate_obstacle_placements,
+)
+
+POSE_UPDATE_EPSILON = 0.001
 
 
 class WorldSpawner(rclpy.node.Node):
@@ -34,18 +45,32 @@ class WorldSpawner(rclpy.node.Node):
         self.world_name = "smartrollerz"
 
         self.road = road.load(self.road_path)
+        self.dynamic_pose_client = None
+        self.dynamic_pose_requests = set()
+        self.dynamic_heights = {}
+        self.dynamic_pose_sent = {}
         self.spawn_road()
         self.spawn_road_signs()
         self.spawn_obstacles()
 
     def load_ros_params(self) -> None:
         """Gets the parameters from the ROS parameter server."""
-        self.declare_parameters(
-            namespace="",
-            parameters=[
-                ("road", "models/roads/default_road"),
-            ],
-        )
+        self.declare_parameter("road", "models/roads/default_road")
+        self.declare_parameter("static_obstacle_count", 0)
+        self.declare_parameter("dynamic_obstacle_count", 0)
+        static_obstacle_count = self.get_parameter("static_obstacle_count").value
+        dynamic_obstacle_count = self.get_parameter("dynamic_obstacle_count").value
+        if (
+            isinstance(static_obstacle_count, bool)
+            or not isinstance(static_obstacle_count, int)
+            or static_obstacle_count < 0
+            or isinstance(dynamic_obstacle_count, bool)
+            or not isinstance(dynamic_obstacle_count, int)
+            or dynamic_obstacle_count < 0
+        ):
+            raise ValueError("Obstacle counts must be non-negative integers")
+        self.static_obstacle_count = static_obstacle_count
+        self.dynamic_obstacle_count = dynamic_obstacle_count
 
         self.road_path = os.path.join(
             self.package_share_path,
@@ -144,6 +169,7 @@ class WorldSpawner(rclpy.node.Node):
                 obstacle_size=np.array(
                     [obstacle.depth, obstacle.width, obstacle.height]
                 ),
+                is_static=True,
             )
             self.spawn_model(
                 model=xml,
@@ -153,6 +179,104 @@ class WorldSpawner(rclpy.node.Node):
                 ),
                 orientation=np.asarray([0.0, 0.0, obstacle.orientation]),
             )
+
+        placements = generate_obstacle_placements(
+            self.road,
+            self.static_obstacle_count,
+            self.dynamic_obstacle_count,
+        )
+        dynamic_names = []
+        generated_static_index = 0
+        dynamic_index = 0
+        for placement in placements:
+            is_dynamic = placement.dynamic
+            name = (
+                f"dynamic_obstacle_{dynamic_index}"
+                if is_dynamic
+                else f"generated_obstacle_{generated_static_index}"
+            )
+            if is_dynamic:
+                dynamic_names.append(name)
+                self.dynamic_heights[name] = placement.height / 2
+                dynamic_index += 1
+            else:
+                generated_static_index += 1
+            xml = renderer.obstacle.generate_sdf_model(
+                obstacle_size=np.array(
+                    [placement.length, placement.width, placement.height]
+                ),
+                is_static=not is_dynamic,
+            )
+            self.spawn_model(
+                model=xml,
+                name=name,
+                position=np.asarray([placement.x, placement.y, placement.z]),
+                orientation=np.asarray([0.0, 0.0, placement.yaw]),
+            )
+
+        if dynamic_names:
+            self.dynamic_motion = DynamicObstacleController(
+                self.road, placements, dynamic_names
+            )
+            dynamic_pose_client = self.create_client(
+                SetEntityPose,
+                f"/world/{self.world_name}/set_pose",
+            )
+            if not dynamic_pose_client.wait_for_service(timeout_sec=10.0):
+                raise RuntimeError(
+                    "Gazebo set_pose service is unavailable for dynamic obstacles"
+                )
+            self.dynamic_pose_client = dynamic_pose_client
+            self.create_timer(0.05, self.update_dynamic_obstacles)
+
+    def update_dynamic_obstacles(self) -> None:
+        """Move dynamic models along the seeded right-lane road route."""
+        if self.dynamic_pose_client is None:
+            return
+        sim_time = self.get_clock().now().nanoseconds / 1e9
+        updates = self.dynamic_motion.advance(sim_time)
+        for name, point in updates.items():
+            if name in self.dynamic_pose_requests:
+                continue
+            previous = self.dynamic_pose_sent.get(name)
+            if (
+                previous is not None
+                and math.hypot(point.x - previous.x, point.y - previous.y)
+                < POSE_UPDATE_EPSILON
+                and abs(math.remainder(point.yaw - previous.yaw, 2 * math.pi))
+                < POSE_UPDATE_EPSILON
+            ):
+                continue
+            request = SetEntityPose.Request()
+            request.entity.name = name
+            request.entity.type = Entity.MODEL
+            request.pose.position.x = point.x
+            request.pose.position.y = point.y
+            request.pose.position.z = self.dynamic_heights[name]
+            request.pose.orientation.z = math.sin(point.yaw / 2)
+            request.pose.orientation.w = math.cos(point.yaw / 2)
+            self.dynamic_pose_requests.add(name)
+            future = self.dynamic_pose_client.call_async(request)
+            future.add_done_callback(
+                lambda result, entity_name=name, pose=point: self._pose_request_done(
+                    entity_name, pose, result
+                )
+            )
+
+    def _pose_request_done(self, name: str, pose: RoutePoint, future: Future) -> None:
+        self.dynamic_pose_requests.discard(name)
+        try:
+            response = future.result()
+        except Exception as error:
+            self.get_logger().error(f"Failed to update {name}: {error}")
+            return
+        if response is None:
+            self.get_logger().error(f"Gazebo returned no pose response for {name}")
+            return
+        if not response.success:
+            self.get_logger().warning(f"Gazebo rejected pose update for {name}")
+            return
+        self.dynamic_pose_sent[name] = pose
 
     def spawn_model(
         self,
