@@ -204,6 +204,42 @@ entity_spawn_mode:=legacy` to every run and records the complete argument list.
 The comparable baseline run set used the same runner without extra launch
 arguments or an extra expected model.
 
+### Obstacle-count matrix: 8 December 2026
+
+To compare simple scene configurations, four five-run groups were measured on
+the same runtime-investigation source and laptop. Every run used headless Gazebo,
+`rviz:=false`, `road_render_mode:=legacy`, `entity_spawn_mode:=legacy`, and
+`randomize_dynamic_start:=false`. Thus neither the road cache nor service-spawn
+optimization was active, and dynamic placements and pause schedules were
+repeatable. Static count is the total number of non-parking static obstacles;
+the authored road obstacle counts toward it, while the parking-space box is
+always retained. The control case (`0/0`) therefore has the parking box only.
+
+All 20 trials succeeded and verified the expected scene entities. Values are
+medians and min–max ranges for five runs per configuration. Percentage changes
+are relative to the `0 static / 0 dynamic` control.
+
+| Static / dynamic | Models | ROS ready (s) | Scene ready (s) | Window RTF | Window RTF change |
+|---|---:|---:|---:|---:|---:|
+| 0 / 0 | 12 | 3.660 (2.758–3.695) | 13.558 (12.603–15.160) | 0.99787 (0.98438–0.99881) | reference |
+| 0 / 1 | 13 | 2.802 (2.767–3.650) | 14.128 (14.065–15.266) | 0.99793 (0.99752–0.99840) | +0.01% |
+| 1 / 1 | 14 | 2.808 (2.758–3.653) | 15.542 (14.081–15.777) | 0.99791 (0.99716–0.99862) | +0.00% |
+| 2 / 2 | 16 | 3.648 (2.841–4.069) | 16.222 (14.605–16.234) | 0.99777 (0.99716–0.99841) | -0.01% |
+
+In this sample, adding obstacles increased verified scene-ready time as scene
+size grew, while steady-state RTF remained effectively unchanged. The ROS-ready
+medians are noisy and non-monotonic; they do not establish that adding obstacles
+improves readiness. Treat these as measurements for this specific headless,
+legacy-spawn workload, not as evidence about the default optimized launch path
+or visual-motion correctness.
+
+Raw per-run JSON, including the complete RTF samples and launch arguments:
+
+- [`0 static / 0 dynamic`](benchmarks/laptop-2026-12-08-obstacle-impact/config-matrix/00-static-00-dynamic/run-1.json)
+- [`0 static / 1 dynamic`](benchmarks/laptop-2026-12-08-obstacle-impact/config-matrix/00-static-01-dynamic/run-1.json)
+- [`1 static / 1 dynamic`](benchmarks/laptop-2026-12-08-obstacle-impact/config-matrix/01-static-01-dynamic/run-1.json)
+- [`2 static / 2 dynamic`](benchmarks/laptop-2026-12-08-obstacle-impact/config-matrix/02-static-02-dynamic/run-1.json)
+
 ## Next experiments
 
 1. Compare the cache and spawn client against the pre-branch revision with

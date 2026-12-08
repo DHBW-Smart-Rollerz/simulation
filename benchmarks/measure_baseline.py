@@ -268,6 +268,7 @@ def run_one(
     output: Path,
     extra_launch_args: list[str],
     extra_expected_models: list[str],
+    ignored_models: list[str],
 ) -> bool:
     output.mkdir(parents=True, exist_ok=True)
     os.environ["GZ_PARTITION"] = f"smarty_baseline_{os.getpid()}_{number}"
@@ -281,7 +282,9 @@ def run_one(
         "entity_spawn_mode:=legacy",
         *extra_launch_args,
     ]
-    expected_models = EXPECTED_MODELS | set(extra_expected_models)
+    expected_models = (EXPECTED_MODELS | set(extra_expected_models)) - set(
+        ignored_models
+    )
     info: dict[str, object] = {
         "run": number,
         "start_local": datetime.datetime.now().astimezone().isoformat(),
@@ -334,6 +337,12 @@ def run_one(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument(
+        "--start-run",
+        type=int,
+        default=1,
+        help="First run number; use to resume a partially completed batch.",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--launch-arg",
@@ -349,13 +358,31 @@ def main() -> None:
         metavar="MODEL",
         help="Additional Gazebo model required for scene readiness; repeatable.",
     )
+    parser.add_argument(
+        "--ignore-model",
+        action="append",
+        default=[],
+        metavar="MODEL",
+        help="Remove a default expected model for this scene; repeatable.",
+    )
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be at least 1")
+    if args.start_run < 1:
+        parser.error("--start-run must be at least 1")
     rclpy.init()
     try:
-        for number in range(1, args.runs + 1):
-            if not run_one(number, args.output, args.launch_arg, args.expect_model):
+        stop_run = args.start_run + args.runs
+        for number in range(args.start_run, stop_run):
+            if not run_one(
+                number,
+                args.output,
+                args.launch_arg,
+                args.expect_model,
+                args.ignore_model,
+            ):
                 raise SystemExit(1)
-            if number < args.runs:
+            if number + 1 < stop_run:
                 time.sleep(30)
     finally:
         rclpy.shutdown()
