@@ -15,14 +15,17 @@ setup(
         *include_directory(
             install_path=os.path.join("share", package_name, "config"),
             source_path="config",
+            exclude=[".pyc"],
         ),
         *include_directory(
             install_path=os.path.join("share", package_name, "launch"),
             source_path="launch",
+            exclude=[".pyc"],
         ),
         *include_directory(
             install_path=os.path.join("share", package_name, "models"),
             source_path="models",
+            exclude=[".pyc"],
         ),
     ],
     install_requires=["setuptools"],
