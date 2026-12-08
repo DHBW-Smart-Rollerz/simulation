@@ -162,7 +162,7 @@ def test_motion_stops_before_right_lane_static_obstacle():
         length=0.2,
         width=0.2,
         height=0.2,
-        right_lane=False,
+        right_lane=True,
     )
     controller = DynamicObstacleController(road, [dynamic, static], ["dynamic_0"])
 
@@ -301,3 +301,36 @@ def test_dynamic_speed_is_fixed_and_pause_intervals_are_randomized():
         for placement in dynamic_obstacles
     )
     assert len(pause_intervals) > 1
+
+
+def test_motion_passes_parking_obstacle_outside_right_lane():
+    parking_obstacle = ParkingObstacle(x=2.0, y=-0.6, width=0.3, depth=0.25)
+    road = RoadFixture()
+    road.append(StraightRoad(length=10.0, obstacles=[parking_obstacle]))
+    dynamic = ObstaclePlacement(
+        dynamic=True,
+        track_distance=1.0,
+        x=1.0,
+        y=-0.2,
+        z=0.1,
+        yaw=0.0,
+        length=0.2,
+        width=0.2,
+        height=0.2,
+        right_lane=True,
+        speed=MAX_DYNAMIC_OBSTACLE_SPEED,
+        pause_interval=25.0,
+        pause_duration=4.0,
+        pause_phase=0.0,
+    )
+    controller = DynamicObstacleController(
+        road,
+        [dynamic],
+        ["dynamic_0"],
+        authored_obstacle_ids={id(parking_obstacle)},
+    )
+
+    controller.advance(0.0)
+    point = controller.advance(10.0)["dynamic_0"]
+
+    assert point.track_distance > 2.0
