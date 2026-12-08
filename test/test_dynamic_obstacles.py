@@ -3,7 +3,6 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from shapely.geometry import Point as ShapelyPoint
-
 from simulation.groundtruth.road.dynamic_obstacles import (
     MAX_OBSTACLE_HEIGHT,
     MAX_OBSTACLE_WIDTH,
@@ -97,7 +96,7 @@ def test_invalid_counts_are_rejected(count):
 
 
 def test_route_samples_right_lane_and_full_track():
-    road = make_road(length=2.0)
+    road = make_road(length=0.95)
     route = build_road_route(road)
 
     assert route[0].y == pytest.approx(-0.2)
