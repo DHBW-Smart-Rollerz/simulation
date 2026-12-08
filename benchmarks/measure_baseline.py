@@ -262,18 +262,25 @@ def collect_run(
     info["power_after"] = power_state()
 
 
-def run_one(number: int, output: Path) -> bool:
+def run_one(number: int, output: Path, extra_launch_args: list[str]) -> bool:
     output.mkdir(parents=True, exist_ok=True)
     os.environ["GZ_PARTITION"] = f"smarty_baseline_{os.getpid()}_{number}"
     observer = Observer()
     observer_thread = threading.Thread(target=observer.run)
     observer_thread.start()
+    launch_arguments = [
+        "rviz:=false",
+        "road_render_mode:=legacy",
+        "entity_spawn_mode:=legacy",
+        *extra_launch_args,
+    ]
     info: dict[str, object] = {
         "run": number,
         "start_local": datetime.datetime.now().astimezone().isoformat(),
         "load_before": os.getloadavg(),
         "power_before": power_state(),
         "expected_models": sorted(EXPECTED_MODELS),
+        "launch_arguments": launch_arguments,
         "status": "failed",
     }
     process = None
@@ -287,7 +294,7 @@ def run_one(number: int, output: Path) -> bool:
                     "launch",
                     "simulation",
                     "simulation.launch.py",
-                    "rviz:=false",
+                    *launch_arguments,
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -320,11 +327,18 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--launch-arg",
+        action="append",
+        default=[],
+        metavar="NAME:=VALUE",
+        help="Additional simulation launch argument; repeat to pass multiple.",
+    )
     args = parser.parse_args()
     rclpy.init()
     try:
         for number in range(1, args.runs + 1):
-            if not run_one(number, args.output):
+            if not run_one(number, args.output, args.launch_arg):
                 raise SystemExit(1)
             if number < args.runs:
                 time.sleep(30)
