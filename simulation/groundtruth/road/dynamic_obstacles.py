@@ -71,7 +71,9 @@ def build_road_route(road) -> tuple[RoutePoint, ...]:
         line = section.middle_line
         sample_count = max(1, math.ceil(line.length / ROUTE_SAMPLE_DISTANCE))
         for sample_index in range(sample_count + 1):
-            section_distance = line.length * sample_index / sample_count
+            section_distance = min(
+                line.length, line.length * sample_index / sample_count
+            )
             pose = line.interpolate_pose(arc_length=section_distance)
             yaw = pose.get_angle()
             track_distance = section.prev_length + section_distance
