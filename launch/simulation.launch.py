@@ -41,12 +41,19 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 "static_obstacle_count",
                 default_value="0",
-                description="Number of additional static obstacles to spawn.",
+                description=(
+                    "Total non-parking static obstacles; authored obstacles count."
+                ),
             ),
             DeclareLaunchArgument(
                 "dynamic_obstacle_count",
                 default_value="0",
-                description="Number of additional dynamic obstacles to spawn.",
+                description="Number of dynamic obstacles to spawn.",
+            ),
+            DeclareLaunchArgument(
+                "randomize_dynamic_start",
+                default_value="true",
+                description="Randomize dynamic obstacle starting positions.",
             ),
             DeclareLaunchArgument(
                 "params_file",
@@ -132,6 +139,10 @@ def generate_launch_description() -> LaunchDescription:
                         "dynamic_obstacle_count": ParameterValue(
                             LaunchConfiguration("dynamic_obstacle_count"),
                             value_type=int,
+                        ),
+                        "randomize_dynamic_start": ParameterValue(
+                            LaunchConfiguration("randomize_dynamic_start"),
+                            value_type=bool,
                         ),
                         "use_sim_time": True,
                     },

@@ -20,6 +20,7 @@ from simulation.groundtruth.road.dynamic_obstacles import (
     DynamicObstacleController,
     RoutePoint,
     generate_obstacle_placements,
+    select_authored_obstacles,
 )
 
 POSE_UPDATE_EPSILON = 0.001
@@ -58,8 +59,10 @@ class WorldSpawner(rclpy.node.Node):
         self.declare_parameter("road", "models/roads/default_road")
         self.declare_parameter("static_obstacle_count", 0)
         self.declare_parameter("dynamic_obstacle_count", 0)
+        self.declare_parameter("randomize_dynamic_start", value=True)
         static_obstacle_count = self.get_parameter("static_obstacle_count").value
         dynamic_obstacle_count = self.get_parameter("dynamic_obstacle_count").value
+        randomize_dynamic_start = self.get_parameter("randomize_dynamic_start").value
         if (
             isinstance(static_obstacle_count, bool)
             or not isinstance(static_obstacle_count, int)
@@ -71,6 +74,9 @@ class WorldSpawner(rclpy.node.Node):
             raise ValueError("Obstacle counts must be non-negative integers")
         self.static_obstacle_count = static_obstacle_count
         self.dynamic_obstacle_count = dynamic_obstacle_count
+        if not isinstance(randomize_dynamic_start, bool):
+            raise TypeError("randomize_dynamic_start must be a boolean")
+        self.randomize_dynamic_start = randomize_dynamic_start
 
         self.road_path = os.path.join(
             self.package_share_path,
@@ -157,13 +163,19 @@ class WorldSpawner(rclpy.node.Node):
     def spawn_obstacles(self) -> None:
         """Spawns the obstacles in the gazebo simulation."""
         # Get obstacles from the road sections and flatten the list
-        obstacles = list(
-            itertools.chain.from_iterable(
-                section.obstacles for section in self.road.sections
-            )
+        obstacles = [
+            (section, obstacle)
+            for section in self.road.sections
+            for obstacle in section.obstacles
+        ]
+        authored_obstacles, generated_static_count = select_authored_obstacles(
+            self.road, self.static_obstacle_count
         )
+        retained_obstacle_ids = {id(obstacle) for _, obstacle in authored_obstacles}
 
-        for idx, obstacle in enumerate(obstacles):
+        for idx, (_, obstacle) in enumerate(obstacles):
+            if id(obstacle) not in retained_obstacle_ids:
+                continue
             name = f"obstacle_{idx}"
             xml = renderer.obstacle.generate_sdf_model(
                 obstacle_size=np.array(
@@ -182,8 +194,10 @@ class WorldSpawner(rclpy.node.Node):
 
         placements = generate_obstacle_placements(
             self.road,
-            self.static_obstacle_count,
+            generated_static_count,
             self.dynamic_obstacle_count,
+            randomize_dynamic_start=self.randomize_dynamic_start,
+            reserved_obstacle_ids=retained_obstacle_ids,
         )
         dynamic_names = []
         generated_static_index = 0
@@ -216,7 +230,10 @@ class WorldSpawner(rclpy.node.Node):
 
         if dynamic_names:
             self.dynamic_motion = DynamicObstacleController(
-                self.road, placements, dynamic_names
+                self.road,
+                placements,
+                dynamic_names,
+                authored_obstacle_ids=retained_obstacle_ids,
             )
             dynamic_pose_client = self.create_client(
                 SetEntityPose,

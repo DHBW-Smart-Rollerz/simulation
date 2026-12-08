@@ -20,6 +20,7 @@ world_spawner:
     road: "models/roads/default_road"
     static_obstacle_count: 0
     dynamic_obstacle_count: 0
+    randomize_dynamic_start: true
 
 keyboard_control:
   ros__parameters:
