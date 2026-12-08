@@ -1,0 +1,37 @@
+{
+  "run": 1,
+  "start_local": "2026-12-08T11:44:20.054829+01:00",
+  "load_before": [
+    2.92236328125,
+    4.4765625,
+    6.1533203125
+  ],
+  "power_before": {
+    "ac_online": "1",
+    "battery_percent": "32",
+    "battery_status": "Charging"
+  },
+  "expected_models": [
+    "ground_plane",
+    "obstacle_0",
+    "obstacle_1",
+    "parking_sign_0",
+    "road",
+    "smarty",
+    "speed_limit_zone_30_end_sign_0",
+    "speed_limit_zone_30_start_sign_0",
+    "turn_left_sign_0",
+    "turn_left_sign_1",
+    "turn_right_sign_0",
+    "turn_right_sign_1",
+    "zebra_crossing_sign_0"
+  ],
+  "launch_arguments": [
+    "rviz:=false",
+    "road_render_mode:=legacy",
+    "entity_spawn_mode:=legacy"
+  ],
+  "status": "failed",
+  "error": "Launch exited prematurely with 0",
+  "end_local": "2026-12-08T11:44:39.018216+01:00"
+}

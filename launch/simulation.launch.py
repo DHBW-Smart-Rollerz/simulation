@@ -140,7 +140,9 @@ def generate_launch_description():
                 parameters=[
                     {
                         "config_file": LaunchConfiguration("bridge_config_file"),
-                        "qos_overrides./tf_static.publisher.durability": "transient_local",
+                        "qos_overrides./tf_static.publisher.durability": (
+                            "transient_local"
+                        ),
                         "qos_overrides./tf.publisher.durability": "transient_local",
                     }
                 ],

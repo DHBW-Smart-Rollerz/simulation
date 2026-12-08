@@ -144,6 +144,66 @@ largest overall RTF bottleneck. A raw image was about 9.56 MB; short probes
 reported approximately 24–44 MB/s and 16–25 Hz. Subscriber overhead and host
 load prevent treating these as a stable throughput baseline.
 
+## Obstacle impact: 8 December 2026
+
+This paired five-run comparison measures `runtime-investigation` before and
+after adding one dynamic obstacle. Both variants used the same laptop, default
+road, headless Gazebo, RViz disabled, and the original spawn paths:
+`road_render_mode:=legacy` and `entity_spawn_mode:=legacy`. These options
+explicitly bypass the road-render cache and service-spawn optimizations, so
+those improvements were not active in either measurement.
+
+The baseline source was `c942b70`, before obstacle support. The candidate
+contained the obstacle feature through `18d7f7a`; the measured working tree
+also included a manifest-only removal of a redundant dependency. The candidate
+used `static_obstacle_count:=1`, `dynamic_obstacle_count:=1`, and
+`randomize_dynamic_start:=false`. In the default road, the one non-parking
+static count retains the authored road obstacle; the parking-space box is
+always retained. The candidate therefore adds one moving box to the baseline
+scene, increasing the expected model count from 13 to 14. The dynamic box
+follows the right-lane route at 0.6 m/s with temporary pauses. Starts and pause
+timing were deterministic for this comparison.
+
+All five runs for each variant completed and verified their expected model
+sets. Values below are medians with min–max ranges across five runs.
+
+| Metric | Baseline | One dynamic obstacle | Change |
+|---|---:|---:|---:|
+| ROS ready | 3.656 s (2.793–3.676) | 3.626 s (2.850–3.656) | -0.84% |
+| Scene ready | 14.968 s (14.133–15.765) | 14.296 s (13.987–14.544) | -4.49% |
+| Window RTF | 0.99685 (0.99473–0.99907) | 0.99706 (0.99380–0.99822) | +0.02% |
+| Median sampled RTF | 0.99976 (0.99973–0.99994) | 0.99980 (0.99973–0.99986) | +0.00% |
+
+Steady-state RTF is effectively unchanged in this scenario. The lower
+scene-ready median in the candidate is not evidence that the extra obstacle
+improves startup: the runs were sequential and host load varied. This
+benchmark verifies that the additional model appears in the scene; it does
+not assert the obstacle's route or motion correctness. The earlier GUI run in
+[`baseline/`](benchmarks/laptop-2026-12-08-obstacle-impact/baseline/run-1.json)
+failed with the Snap `libpthread` `GLIBC_PRIVATE` error and is excluded. The
+per-run JSON results, including all RTF samples, are committed in
+[`baseline-headless-legacy/run-1.json`](benchmarks/laptop-2026-12-08-obstacle-impact/baseline-headless-legacy/run-1.json)
+and
+[`candidate-one-dynamic/run-1.json`](benchmarks/laptop-2026-12-08-obstacle-impact/candidate-one-dynamic/run-1.json),
+with sibling files for runs 2–5. The corresponding `launch-*.log` files remain
+local because the repository ignores `*.log`.
+
+Reproduce the candidate workload with:
+
+```bash
+python benchmarks/measure_baseline.py --runs 5 \
+  --output benchmarks/laptop-2026-12-08-obstacle-impact/candidate-one-dynamic \
+  --launch-arg static_obstacle_count:=1 \
+  --launch-arg dynamic_obstacle_count:=1 \
+  --launch-arg randomize_dynamic_start:=false \
+  --expect-model dynamic_obstacle_0
+```
+
+The runner adds `rviz:=false headless:=true road_render_mode:=legacy
+entity_spawn_mode:=legacy` to every run and records the complete argument list.
+The comparable baseline run set used the same runner without extra launch
+arguments or an extra expected model.
+
 ## Next experiments
 
 1. Compare the cache and spawn client against the pre-branch revision with
