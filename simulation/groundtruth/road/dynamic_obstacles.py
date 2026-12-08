@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from shapely.geometry import Point as ShapelyPoint
 from simulation.groundtruth.road.config import Config
+from simulation.groundtruth.road.sections import ParkingObstacle
 
 MIN_OBSTACLE_SPACING = 1.0
 MIN_OBSTACLE_WIDTH = 0.1
@@ -97,6 +98,8 @@ def generate_obstacle_placements(
     static_count: int,
     dynamic_count: int,
     seed: str | None = None,
+    randomize_dynamic_start: bool = False,
+    reserved_obstacle_ids: set[int] | None = None,
 ) -> tuple[ObstaclePlacement, ...]:
     """Generate deterministic, regulation-sized obstacle placements.
 
@@ -108,7 +111,13 @@ def generate_obstacle_placements(
     if static_count + dynamic_count == 0:
         return ()
 
-    rng = random.Random(f"{seed if seed is not None else road._seed}:obstacles")
+    base_seed = f"{seed if seed is not None else road._seed}:obstacles"
+    static_rng = random.Random(f"{base_seed}:static")
+    dynamic_rng = (
+        random.Random()
+        if randomize_dynamic_start and seed is None
+        else random.Random(f"{base_seed}:dynamic")
+    )
     eligible_sections = [
         section
         for section in road.sections
@@ -118,9 +127,12 @@ def generate_obstacle_placements(
     if not eligible_sections:
         raise ValueError("The road has no eligible sections for generated obstacles")
 
-    reserved = _authored_obstacles(road)
+    reserved = _authored_obstacles(road, reserved_obstacle_ids)
     placements = []
-    for dynamic, count in ((False, static_count), (True, dynamic_count)):
+    for dynamic, count, rng in (
+        (False, static_count, static_rng),
+        (True, dynamic_count, dynamic_rng),
+    ):
         for _ in range(count):
             placement = _sample_placement(
                 road,
@@ -139,15 +151,36 @@ def generate_obstacle_placements(
     return tuple(placements)
 
 
+def select_authored_obstacles(road, static_count: int):
+    """Keep parking obstacles and use authored road obstacles toward the count."""
+    _validate_count("static_count", static_count)
+    parking_obstacles = []
+    road_obstacles = []
+    for section in road.sections:
+        for obstacle in section.obstacles:
+            target = (
+                parking_obstacles
+                if isinstance(obstacle, ParkingObstacle)
+                else road_obstacles
+            )
+            target.append((section, obstacle))
+
+    selected_road_obstacles = road_obstacles[:static_count]
+    generated_count = max(0, static_count - len(selected_road_obstacles))
+    return parking_obstacles + selected_road_obstacles, generated_count
+
+
 def _validate_count(name: str, count: int) -> None:
     if isinstance(count, bool) or not isinstance(count, int) or count < 0:
         raise ValueError(f"{name} must be a non-negative integer")
 
 
-def _authored_obstacles(road) -> list[tuple[float, float]]:
+def _authored_obstacles(road, obstacle_ids=None) -> list[tuple[float, float]]:
     authored = []
     for section in road.sections:
         for obstacle in section.obstacles:
+            if obstacle_ids is not None and id(obstacle) not in obstacle_ids:
+                continue
             center = obstacle.center
             section_distance = section.middle_line._linestring.project(
                 ShapelyPoint(center.x, center.y)
@@ -159,10 +192,20 @@ def _authored_obstacles(road) -> list[tuple[float, float]]:
 def _sample_placement(road, sections, reserved, dynamic, rng):
     total_length = road.length
     closed = _is_closed(road)
+    section_spans = [
+        section.middle_line.length - 2 * SECTION_END_MARGIN for section in sections
+    ]
+    available_length = sum(section_spans)
     for _ in range(2000):
-        section = rng.choice(sections)
-        available_length = section.middle_line.length - 2 * SECTION_END_MARGIN
-        section_distance = SECTION_END_MARGIN + rng.random() * available_length
+        track_offset = rng.random() * available_length
+        for section, section_span in zip(sections, section_spans, strict=True):
+            if track_offset < section_span:
+                section_distance = SECTION_END_MARGIN + track_offset
+                break
+            track_offset -= section_span
+        else:
+            section = sections[-1]
+            section_distance = section.middle_line.length - SECTION_END_MARGIN
         track_distance = section.prev_length + section_distance
         pose = section.middle_line.interpolate_pose(arc_length=section_distance)
         yaw = pose.get_angle()
@@ -199,7 +242,7 @@ def _sample_placement(road, sections, reserved, dynamic, rng):
 class DynamicObstacleController:
     """Advance dynamic obstacles along the right lane using simulation time."""
 
-    def __init__(self, road, placements, names):
+    def __init__(self, road, placements, names, authored_obstacle_ids=None):
         self.route = build_road_route(road)
         self.route_distances = [point.track_distance for point in self.route]
         self.route_length = road.length
@@ -214,7 +257,9 @@ class DynamicObstacleController:
             )
         ]
         self.states.sort(key=lambda state: state.placement.track_distance)
-        self.static_blockers = self._static_blockers(road, placements)
+        self.static_blockers = self._static_blockers(
+            road, placements, authored_obstacle_ids
+        )
 
     def advance(self, sim_time: float) -> dict[str, RoutePoint]:
         """Advance models by at most their configured speed for elapsed sim time."""
@@ -325,19 +370,21 @@ class DynamicObstacleController:
         )
 
     @staticmethod
-    def _static_blockers(road, placements):
+    def _static_blockers(road, placements, authored_obstacle_ids=None):
         blockers = [
             (placement.track_distance, placement.length / 2)
             for placement in placements
-            if not placement.dynamic and placement.right_lane
+            if not placement.dynamic
         ]
         for section in road.sections:
             for obstacle in section.obstacles:
-                distance, half_length, right_lane = _obstacle_track_position(
-                    section, obstacle
-                )
-                if right_lane:
-                    blockers.append((distance, half_length))
+                if (
+                    authored_obstacle_ids is not None
+                    and id(obstacle) not in authored_obstacle_ids
+                ):
+                    continue
+                distance, half_length, _ = _obstacle_track_position(section, obstacle)
+                blockers.append((distance, half_length))
         return blockers
 
 
