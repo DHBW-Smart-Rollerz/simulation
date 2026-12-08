@@ -211,6 +211,7 @@ def collect_run(
     process: subprocess.Popen[bytes],
     start: float,
     info: dict[str, object],
+    expected_models: set[str],
 ) -> None:
     deadline = start + 90
     scene_at = None
@@ -226,7 +227,7 @@ def collect_run(
                 check=False,
             )
             models = set(re.findall(r"^\s*-\s+(\S+)\s*$", result.stdout, re.MULTILINE))
-            if result.returncode == 0 and models >= EXPECTED_MODELS:
+            if result.returncode == 0 and models >= expected_models:
                 scene_at = time.monotonic()
                 info["models_seen"] = sorted(models)
                 break
@@ -262,7 +263,12 @@ def collect_run(
     info["power_after"] = power_state()
 
 
-def run_one(number: int, output: Path, extra_launch_args: list[str]) -> bool:
+def run_one(
+    number: int,
+    output: Path,
+    extra_launch_args: list[str],
+    extra_expected_models: list[str],
+) -> bool:
     output.mkdir(parents=True, exist_ok=True)
     os.environ["GZ_PARTITION"] = f"smarty_baseline_{os.getpid()}_{number}"
     observer = Observer()
@@ -270,16 +276,18 @@ def run_one(number: int, output: Path, extra_launch_args: list[str]) -> bool:
     observer_thread.start()
     launch_arguments = [
         "rviz:=false",
+        "headless:=true",
         "road_render_mode:=legacy",
         "entity_spawn_mode:=legacy",
         *extra_launch_args,
     ]
+    expected_models = EXPECTED_MODELS | set(extra_expected_models)
     info: dict[str, object] = {
         "run": number,
         "start_local": datetime.datetime.now().astimezone().isoformat(),
         "load_before": os.getloadavg(),
         "power_before": power_state(),
-        "expected_models": sorted(EXPECTED_MODELS),
+        "expected_models": sorted(expected_models),
         "launch_arguments": launch_arguments,
         "status": "failed",
     }
@@ -299,7 +307,7 @@ def run_one(number: int, output: Path, extra_launch_args: list[str]) -> bool:
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
-            collect_run(observer, process, start, info)
+            collect_run(observer, process, start, info, expected_models)
             info["status"] = "success"
     except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as exc:
         info["status"] = "failed"
@@ -334,11 +342,18 @@ def main() -> None:
         metavar="NAME:=VALUE",
         help="Additional simulation launch argument; repeat to pass multiple.",
     )
+    parser.add_argument(
+        "--expect-model",
+        action="append",
+        default=[],
+        metavar="MODEL",
+        help="Additional Gazebo model required for scene readiness; repeatable.",
+    )
     args = parser.parse_args()
     rclpy.init()
     try:
         for number in range(1, args.runs + 1):
-            if not run_one(number, args.output, args.launch_arg):
+            if not run_one(number, args.output, args.launch_arg, args.expect_model):
                 raise SystemExit(1)
             if number < args.runs:
                 time.sleep(30)

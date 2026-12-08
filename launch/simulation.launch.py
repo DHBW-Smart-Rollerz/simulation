@@ -1,8 +1,6 @@
 import os
 
 from ament_index_python import get_package_share_directory
-from launch_ros.actions import Node
-
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -11,7 +9,12 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    LaunchConfiguration,
+    PathJoinSubstitution,
+    PythonExpression,
+)
+from launch_ros.actions import Node
 
 
 def generate_launch_description():
@@ -40,6 +43,11 @@ def generate_launch_description():
                 description="Activate keyboard control.",
             ),
             DeclareLaunchArgument(
+                "headless",
+                default_value="false",
+                description="Run Gazebo without its GUI.",
+            ),
+            DeclareLaunchArgument(
                 "params_file",
                 default_value=os.path.join(
                     get_package_share_directory("simulation"),
@@ -61,8 +69,7 @@ def generate_launch_description():
                 "road_render_mode",
                 default_value="cached",
                 description=(
-                    "Road texture rendering strategy: cached or legacy "
-                    "(always render)."
+                    "Road texture rendering strategy: cached or legacy (always render)."
                 ),
             ),
             DeclareLaunchArgument(
@@ -92,6 +99,13 @@ def generate_launch_description():
                         " --gui-config ",
                         PathJoinSubstitution(
                             [pkg_simulation, "config", "gazebo_gui.config"]
+                        ),
+                        PythonExpression(
+                            [
+                                "' -s' if '",
+                                LaunchConfiguration("headless"),
+                                "' == 'true' else ''",
+                            ]
                         ),
                         " -r ",
                     ],
