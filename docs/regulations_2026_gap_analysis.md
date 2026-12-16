@@ -107,6 +107,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-01: Interval helper formula is wrong, so intersection sign distances are out of range (P1, S)
 
+- **Issue:** [#4](https://github.com/DHBW-Smart-Rollerz/simulation/issues/4)
 - **Where:** [config.py:17-45](../simulation/groundtruth/road/config.py#L17-L45), used in [intersection.py:584-618](../simulation/groundtruth/road/sections/intersection.py#L584-L618)
 - **Problem:** All `get_*` helpers compute `(lo + hi) * rand` instead of `lo + (hi - lo) * rand`. With the default `rand=0.5` this happens to give the midpoint, but `get_prio_sign_dist(1)` (used for **all** priority, stop and yield signs) returns **0.8 m** instead of 0.5 m. On top of that, `cp_sign_*` adds a hard-coded `0.1` ("TODO remove magic number", [intersection.py:194](../simulation/groundtruth/road/sections/intersection.py#L194)). As a result, intersection priority signs end up about **0.9 m** before the intersection. The rules require **300–500 mm** (Abb. 5, 12, 14–16, 26).
 - **To do:**
@@ -117,18 +118,21 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-02: Priority-to-right with a mandatory turn has no give-way lines (P1, S)
 
+- **Issue:** [#5](https://github.com/DHBW-Smart-Rollerz/simulation/issues/5)
 - **Where:** [intersection.py:674-700](../simulation/groundtruth/road/sections/intersection.py#L674-L700)
 - **Problem:** Give-way lines on all entries are only drawn for `rule == EQUAL and turn == STRAIGHT`. Reg. 5.3 states that at priority-to-right intersections **all entries are marked with a give-way line**, independent of the turn direction. The scoring table *Mandatory Turn Priority-to-Right Intersection* relies on these lines.
 - **To do:** Draw give-way lines on all (3 or 4) entries for `EQUAL`, whatever the turn direction.
 
 ### FIX-03: Priority intersections with a turn have no stop or give-way lines on the crossing road (P1, S)
 
+- **Issue:** [#6](https://github.com/DHBW-Smart-Rollerz/simulation/issues/6)
 - **Where:** same block as FIX-02.
 - **Problem:** For `PRIORITY_YIELD` and `PRIORITY_STOP`, the west and east lines are only added when `turn == STRAIGHT`. In Abb. 16 (mandatory turn, ego has right of way) the crossing road still carries its stop signs and lines.
 - **To do:** Add the crossing-road lines independent of `turn`. Compare the result with Abb. 14, 15, 16 and 26.
 
 ### FIX-04: Turn-arrow surface marking has the wrong size (P2, S)
 
+- **Issue:** [#7](https://github.com/DHBW-Smart-Rollerz/simulation/issues/7)
 - **Where:** [config.py:4-5](../simulation/groundtruth/road/config.py#L4-L5) and `models/meshes/surface_marking_turn_{left,right}.png` (72 × 500 px at 1 px = 1 mm)
 - **Problem:** Abb. 17 (*Turn left ahead*) specifies **70 mm × 600 mm**. The simulation uses 72 mm × 500 mm.
 - **To do:**
@@ -138,6 +142,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-05: Crosswalk length and signage deviate from the rules (P1, S)
 
+- **Issue:** [#8](https://github.com/DHBW-Smart-Rollerz/simulation/issues/8)
 - **Where:** [zebra_crossing.py:25-44](../simulation/groundtruth/road/sections/zebra_crossing.py#L25-L44)
 - **Problem:**
   - The default `length` is **0.45 m**, and it sets both the section length and the stripe length. The stripes must be **400 mm** long (Reg. 5.7).
@@ -150,6 +155,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-06: Barred area stripes are too thin and only the right lane is supported (P1, S)
 
+- **Issue:** [#9](https://github.com/DHBW-Smart-Rollerz/simulation/issues/9)
 - **Where:** [blocked_area.py](../simulation/groundtruth/road/sections/blocked_area.py) and [surface_markings.py:166-186](../simulation/groundtruth/road/renderer/surface_markings.py#L166-L186) / [surface_markings.py:331](../simulation/groundtruth/road/renderer/surface_markings.py#L331)
 - **Problem:**
   - The diagonal stripes are drawn **20 mm** wide. The rules require **36–40 mm**.
@@ -164,6 +170,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-07: Speed-limit surface markings have the wrong dimensions and an unbundled font (P2, M)
 
+- **Issue:** [#10](https://github.com/DHBW-Smart-Rollerz/simulation/issues/10)
 - **Where:** [speed_limit.py:28-40](../simulation/groundtruth/road/sections/speed_limit.py#L28-L40) and [surface_markings.py:91-131](../simulation/groundtruth/road/renderer/surface_markings.py#L91-L131)
 - **Problem:**
   - Abb. 17 specifies the **start marking** at about **400 mm long × 150 mm wide** (two digits, each 60 mm wide) and the **end marking** at **300 mm × 200 mm** with a cross. The simulation uses 400 × 250 for both.
@@ -176,6 +183,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-08: Start line only exists inside `ParkingArea`, and its width is ignored (P2, S)
 
+- **Issue:** [#11](https://github.com/DHBW-Smart-Rollerz/simulation/issues/11)
 - **Where:** [parking_area.py:233-265](../simulation/groundtruth/road/sections/parking_area.py#L233-L265) and [surface_markings.py:134-163](../simulation/groundtruth/road/renderer/surface_markings.py#L134-L163)
 - **Problem:**
   - `draw_start_lane` always draws 3 rows × 20 mm = **60 mm** and ignores `start_line_length`. The rules require about **50 mm**.
@@ -184,12 +192,14 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-09: Parking sign position is not tied to the first parking area (P2, S)
 
+- **Issue:** [#12](https://github.com/DHBW-Smart-Rollerz/simulation/issues/12)
 - **Where:** [parking_area.py:275-283](../simulation/groundtruth/road/sections/parking_area.py#L275-L283)
 - **Problem:** The `P` sign is always placed at `arc_length=0` of the section. Reg. 5.4 requires it **300–500 mm before the start of the first parking area**. The actual distance currently depends on `lot.start`.
 - **To do:** Place the sign at `min(lot.start) - U(0.3, 0.5)`, or warn when `lot.start` leaves too little room.
 
 ### FIX-10: Static obstacles are not fixed and are not validated (P2, S)
 
+- **Issue:** [#13](https://github.com/DHBW-Smart-Rollerz/simulation/issues/13)
 - **Where:** [renderer/obstacle.py](../simulation/groundtruth/road/renderer/obstacle.py) and [sections/obstacle.py](../simulation/groundtruth/road/sections/obstacle.py)
 - **Problem:**
   - Obstacles are dynamic bodies with a mass of 1 kg, so the car can push them away. The rules say obstacles "can be fixed to the ground".
@@ -201,11 +211,13 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-11: `Intersection.closing` is accepted but has no effect (P1, M)
 
+- **Issue:** [#14](https://github.com/DHBW-Smart-Rollerz/simulation/issues/14)
 - **Where:** [intersection.py:91-105](../simulation/groundtruth/road/sections/intersection.py#L91-L105)
 - **Problem:** The docstring promises T-intersections, but `_closing` is never used. The rules allow intersections with three entries (Reg. 5.3, Abb. 26). See ELEM-01.
 
 ### FIX-12: The shipped `default_road` itself violates the rules (P2, S)
 
+- **Issue:** [#15](https://github.com/DHBW-Smart-Rollerz/simulation/issues/15)
 - **Where:** [default_road/road.py:47-65](../models/roads/default_road/road.py#L47-L65)
 - **Problem:**
   - The right marking is missing over a full 90° arc with r = 2 m (about 3.1 m), and the left marking over about 2.4 m. The rules allow at most **1000 mm** of missing marking.
@@ -214,6 +226,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### FIX-13: Vehicle model parameters are inconsistent (P3, S)
 
+- **Issue:** [#16](https://github.com/DHBW-Smart-Rollerz/simulation/issues/16)
 - **Where:** [world.sdf:127-129](../models/world.sdf#L127-L129) and `models/smarty/model.sdf`
 - **Problem:**
   - The AckermannSteering plugin uses `wheel_base 0.26` and `wheel_radius 0.035`. The model's joint positions give a wheelbase of 0.255 m and a wheel radius of 0.0345 m.
@@ -227,6 +240,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-01: Variable lane width (350–450 mm) (P2, M)
 
+- **Issue:** [#17](https://github.com/DHBW-Smart-Rollerz/simulation/issues/17)
 - **Rule (Reg. 5.1.2):** Each lane is 350–450 mm wide, measured between the inside edges of the markings. The width may vary along the track, but the **outer markings must transition smoothly**.
 - **Current state:** `Config.road_width = 0.4` is a global constant (middle line to the edge-line centre), which gives an inner lane width of about 380 mm everywhere.
 - **To do:**
@@ -236,6 +250,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-02: Side road junction marking (P2, S)
 
+- **Issue:** [#18](https://github.com/DHBW-Smart-Rollerz/simulation/issues/18)
 - **Rule (Reg. 5.1.2):** On straight sections, the outer boundary can be marked as a side-road junction: **100 mm dashes with 50 mm gaps**, at most **960 mm** long. It must still be treated as a solid line. There are no other markings.
 - **Current state:** Not available. `DASHED_LINE_MARKING` always uses 200/200 for the outer lines.
 - **To do:**
@@ -245,6 +260,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-03: Partially missing markings (≤ 1000 mm) (P1, M)
 
+- **Issue:** [#19](https://github.com/DHBW-Smart-Rollerz/simulation/issues/19)
 - **Rule (Reg. 5.1.2):**
   - Any lane marking can be missing at **arbitrary locations** for at most **1000 mm**.
   - Outside intersections, no more than **two** markings are missing at the same time.
@@ -257,6 +273,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-04: Slopes (uphill and downhill up to 10 %) (P3, L)
 
+- **Issue:** [#20](https://github.com/DHBW-Smart-Rollerz/simulation/issues/20)
 - **Rule (Reg. 5.1):**
   - Parts of the track can have slopes of up to 10 %.
   - Each slope is announced by an uphill or downhill sign placed ≥ 1000 mm before the change in slope.
@@ -271,6 +288,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-05: Artifacts outside the track (P3, M)
 
+- **Issue:** [#21](https://github.com/DHBW-Smart-Rollerz/simulation/issues/21)
 - **Rule (Reg. 5.1):** The area outside the track is undefined. **Artifacts** (physical objects, remains of old lane markings) can be present, at least **100 mm** away from valid lane markings.
 - **Current state:** The outside area is plain black.
 - **To do:**
@@ -281,6 +299,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-06: Automatic guide signs for sharp turns (P1, S)
 
+- **Issue:** [#22](https://github.com/DHBW-Smart-Rollerz/simulation/issues/22)
 - **Rule (Reg. 5.1.3):** Curves with a radius **< 1200 mm** that follow a straight section **≥ 3 m** long are marked with:
   - a first (large) sign about **1500 mm before** the turn,
   - a second (large) sign at the **beginning** of the turn,
@@ -292,6 +311,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-07: Track surface and lighting realism (P3, S–M)
 
+- **Issue:** [#23](https://github.com/DHBW-Smart-Rollerz/simulation/issues/23)
 - **Rule (Reg. 5.1):** The track surface is "of a dark shade close to black" and the markings are white.
 - **Current state:** Pure `rgb(0,0,0)` background ([road.py:143](../simulation/groundtruth/road/road.py#L143)) and fixed directional lighting.
 - **To do:**
@@ -300,6 +320,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### TRK-08: Starting line, designated route and laps (P1, M)
 
+- **Issue:** [#24](https://github.com/DHBW-Smart-Rollerz/simulation/issues/24)
 - **Rule (Reg. 5.1, 5.1.1):**
   - A checkered starting line (about 50 mm) marks the beginning of the track.
   - The designated route starts at the starting line and follows all mandatory turns. Following it completes one lap and returns to the starting line.
@@ -315,6 +336,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-01: T-intersections (3 entries) (P1, M)
 
+- **Issue:** [#25](https://github.com/DHBW-Smart-Rollerz/simulation/issues/25)
 - **Rule (Reg. 5.3, Abb. 26):** Intersections have 3 or 4 entries and exits. Abb. 26 shows a T-intersection with a mandatory turn and give-way line.
 - **To do:**
   - Implement `closing` (FIX-11): skip the line set of the closed arm, draw a continuous boundary line across it, and drop the signs and markings of that arm.
@@ -323,12 +345,14 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-02: Rounded intersection corners (r ≈ 100 mm) (P2, S)
 
+- **Issue:** [#26](https://github.com/DHBW-Smart-Rollerz/simulation/issues/26)
 - **Rule (Reg. 5.3):** The lane boundaries at the corners can be connected by rounded transitions with a radius of about 100 mm.
 - **Current state:** The corners are sharp: the outer lines simply end.
 - **To do:** Add an optional `corner_radius` (default 0.1) and replace the corner end points with arcs that connect the neighbouring boundary lines.
 
 ### ELEM-03: Two-lane expressway section (P2, S)
 
+- **Issue:** [#27](https://github.com/DHBW-Smart-Rollerz/simulation/issues/27)
 - **Rule (Reg. 5.8):**
   - Mostly straight, planar, **≥ 5 m** long, one lane per direction.
   - No sharp turns; distinctive curves get guide signs.
@@ -342,6 +366,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-04: No-passing zone section (P1, S)
 
+- **Issue:** [#28](https://github.com/DHBW-Smart-Rollerz/simulation/issues/28)
 - **Rule (Reg. 5.5, 7.4):**
   - Indicated by the start and end signs plus a solid center line on the driver's side: double solid, or mixed with the solid line on the driver's side.
   - Marking types persist for ≥ 1000 mm.
@@ -355,6 +380,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-05: Rule-compliant parking zones (P1, M)
 
+- **Issue:** [#29](https://github.com/DHBW-Smart-Rollerz/simulation/issues/29)
 - **Rule (Reg. 5.4, Abb. 1–3):**
   - **Zone:** planar, straight, dashed center line, no missing markings, no other elements. The parking sign is placed 300–500 mm before the first area (FIX-09).
   - **Parallel (right side):**
@@ -378,12 +404,14 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-06: Barred area in the left lane, plus oncoming-traffic scenario (P1, S)
 
+- **Issue:** [#30](https://github.com/DHBW-Smart-Rollerz/simulation/issues/30)
 - See FIX-06 for the geometry.
 - Add an optional dynamic oncoming obstacle (DYN-04).
 - Note the rule (Reg. 5.6): at most **one** dynamic obstacle per barred area.
 
 ### ELEM-07: Crosswalk pedestrian waiting areas and pedestrian model (P1, M)
 
+- **Issue:** [#31](https://github.com/DHBW-Smart-Rollerz/simulation/issues/31)
 - **Rule (Reg. 5.7, Abb. 9, Abb. 21):**
   - Each crosswalk has two waiting areas, one on each roadside: **200 mm** wide (beyond the edge line) × **450 mm** long (along the road, around the crosswalk).
   - Up to **one** pedestrian per crosswalk, on the left or right side.
@@ -396,6 +424,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-08: Landmarks (QR-code signs) (P2, M)
 
+- **Issue:** [#32](https://github.com/DHBW-Smart-Rollerz/simulation/issues/32)
 - **Rule (Reg. 5.10, Abb. 24):**
   - At most **10** landmarks with IDs **0–9**, assigned in ascending order starting at 0.
   - The sign has the same shape and size as a speed-limit sign and carries a QR code with a unique identifier.
@@ -411,6 +440,7 @@ These are quick wins. They make tracks that are generated today non-compliant, s
 
 ### ELEM-09: Pedestrian island (`TrafficIsland`): keep, low priority (P3, –)
 
+- **Issue:** [#33](https://github.com/DHBW-Smart-Rollerz/simulation/issues/33)
 - The 2026 regulation text no longer describes pedestrian islands. The "pedestrian island" sign is still shown in Abb. 18, and `Abb_10/11_pedestrian_island*.pdf` exist in the sources but are not referenced in the text.
 - **To do:** Keep `TrafficIsland` as is. Do not prioritise further work unless the commission confirms that islands are part of the next competition (see Open Questions).
 
@@ -422,12 +452,14 @@ None of this exists yet. Dynamic actors are the **largest single gap**: the Obst
 
 ### DYN-01: Static obstacle improvements (P2, S)
 
+- **Issue:** [#34](https://github.com/DHBW-Smart-Rollerz/simulation/issues/34)
 - FIX-10: make them fixed and validate the sizes.
 - Allow placement **outside the track** (Reg. 5.2: these are not artifacts, so the 100 mm rule does not apply).
 - Validate a minimum spacing of **1000 mm** between any two obstacles along the track, and that they never block both lanes.
 
 ### DYN-02: Dynamic obstacle core (P1, L)
 
+- **Issue:** [#35](https://github.com/DHBW-Smart-Rollerz/simulation/issues/35)
 - **Rule (Reg. 5.2.2):**
   - A white box (same size range as static obstacles) that moves along the track at up to **0.6 m/s**, keeping to the **right lane**.
   - It does not change lanes and does not overtake.
@@ -446,6 +478,7 @@ None of this exists yet. Dynamic actors are the **largest single gap**: the Obst
 
 ### DYN-03: Dynamic obstacles at intersections (P1, M)
 
+- **Issue:** [#36](https://github.com/DHBW-Smart-Rollerz/simulation/issues/36)
 - **Rule (Reg. 5.3, 7.4, Abb. 6):**
   - At most one dynamic obstacle per intersection.
   - It approaches from a **different direction than the ego**, goes straight, left or right, and **obeys the intersection's priority rules** (priority to the right, give-way, stop).
@@ -458,6 +491,7 @@ None of this exists yet. Dynamic actors are the **largest single gap**: the Obst
 
 ### DYN-04: Oncoming obstacle at a barred area (P1, M)
 
+- **Issue:** [#37](https://github.com/DHBW-Smart-Rollerz/simulation/issues/37)
 - **Rule (Reg. 7.4, Barred Area):**
   - If a dynamic obstacle approaches from the opposite direction, the ego must yield and wait.
   - If the ego has already started passing, the obstacle **stops and waits at ≥ 500 mm** from the barred area.
@@ -467,11 +501,13 @@ None of this exists yet. Dynamic actors are the **largest single gap**: the Obst
 
 ### DYN-05: Dynamic obstacle in a no-passing zone (P1, S)
 
+- **Issue:** [#38](https://github.com/DHBW-Smart-Rollerz/simulation/issues/38)
 - **Rule (Reg. 7.4):** The ego must follow at **≥ 300 mm** until the end of the zone.
 - **To do:** Spawn a slow obstacle that drives through the whole no-passing zone and continues behind it, and expose its pose to the referee.
 
 ### DYN-06: Overtakable dynamic obstacle on regular road (P1, S)
 
+- **Issue:** [#39](https://github.com/DHBW-Smart-Rollerz/simulation/issues/39)
 - **Rule (Reg. 7.4):**
   - It may be passed anywhere **except** in intersections, no-passing zones, barred areas and crosswalks.
   - After passing, the ego must merge back within 2 m.
@@ -479,6 +515,7 @@ None of this exists yet. Dynamic actors are the **largest single gap**: the Obst
 
 ### DYN-07: Pedestrian behaviour at crosswalks (P1, M)
 
+- **Issue:** [#40](https://github.com/DHBW-Smart-Rollerz/simulation/issues/40)
 - **Rule (Reg. 7.4, Crosswalk):**
   - If a pedestrian is in a waiting area, the ego must stop in front of the crosswalk, with the same rules as at intersections: ≤ 150 mm, not crossing the line.
   - The pedestrian **starts crossing only after the ego has stopped**, crosses in front of the vehicle, then the ego may continue.
@@ -495,6 +532,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### VEH-01: Lights and indicators (P1, M)
 
+- **Issue:** [#41](https://github.com/DHBW-Smart-Rollerz/simulation/issues/41)
 - **Rules (Reg. 4.1.7):**
   - **Brake lights:** 3 red lights at the rear. They must signal active braking. In Free Drive, faulty activation costs 2.5 m, at most 3 times.
   - **Direction indicators:** 4 yellow or orange lights, one per corner. They flash at **≤ 2 Hz, 50 % duty cycle, initial state on** when overtaking, turning or parking. Parking requires flashing **all** indicators at least once. False use costs −2 per occurrence, at most 10.
@@ -507,6 +545,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### VEH-02: RC-mode emulation (P1, M)
 
+- **Issue:** [#42](https://github.com/DHBW-Smart-Rollerz/simulation/issues/42)
 - **Rules (Reg. 4.3, 7.1):**
   - Switching to RC mode must **instantly stop** the car without further steering.
   - The car must then stay **stationary for ≥ 1 s** before remote control or switching back is possible.
@@ -524,6 +563,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### VEH-03: Event selection and mapping-end buttons (P2, S)
 
+- **Issue:** [#43](https://github.com/DHBW-Smart-Rollerz/simulation/issues/43)
 - **Rules (Reg. 4.1.9, 7.5):** The vehicle has distinct buttons to start the event modes. In the Navigation Course an additional button can signal the end of the mapping phase.
 - **To do:**
   - Emulate the buttons by publishing the same messages the real hardware publishes. This could be a ROS service, a Gazebo GUI plugin with buttons, or keyboard shortcuts.
@@ -535,6 +575,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-01: Start box with gate (P1, M)
 
+- **Issue:** [#44](https://github.com/DHBW-Smart-Rollerz/simulation/issues/44)
 - **Rules (Reg. 6.2.3, Abb. 1, Abb. 23):**
   - The start box is separated from the track by **physical barriers** and its width is 350–450 mm.
   - At its front is an **openable gate** marked with a **stop sign (150 mm)** and a **QR / matrix barcode (150 mm)**, side by side with a gap of **≥ 50 mm**, mounted **100–200 mm** above the ground.
@@ -550,6 +591,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-02: Start scheduling system (P2, S)
 
+- **Issue:** [#45](https://github.com/DHBW-Smart-Rollerz/simulation/issues/45)
 - **Rule (Reg. 6.2.2):** Red (standby) → Yellow (preparation, max 5 min) → **Green** (gate opens, timing starts) → **Red** (stop). At the final red the vehicle must **come to an immediate, complete stop and stay stationary**.
 - **To do:**
   - Add a `start_scheduler` node that publishes the phase and a countdown, opens the gate at green, and starts the referee timer.
@@ -558,6 +600,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-03: Free Drive Course scenario (P1, S)
 
+- **Issue:** [#46](https://github.com/DHBW-Smart-Rollerz/simulation/issues/46)
 - **Rule (Reg. 7.3):**
   - Rural road with long straights, tight turns and intersections.
   - **Not present:** obstacles, barred areas, crosswalks, landmarks.
@@ -569,6 +612,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-04: Obstacle Evasion Course scenario (P1, M)
 
+- **Issue:** [#47](https://github.com/DHBW-Smart-Rollerz/simulation/issues/47)
 - **Rule (Reg. 7.4):** All elements except landmarks; **3 laps within 5 minutes**; per-element scoring; one parking attempt per lap.
 - **To do:**
   - Add an event preset (`event:=obstacle`).
@@ -577,6 +621,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-05: Navigation Course scenario: mapping and navigation phases (P2, M)
 
+- **Issue:** [#48](https://github.com/DHBW-Smart-Rollerz/simulation/issues/48)
 - **Rule (Reg. 7.5):**
   - **Mapping phase:** 3 minutes of free driving.
   - Then the car is **placed back into the start box** without software changes, and the **Navigation phase** of 3 minutes begins.
@@ -592,6 +637,7 @@ The simulation is meant to be a drop-in replacement for the real car, so everyth
 
 ### EVT-06: Scenario configuration and randomisation (P2, M)
 
+- **Issue:** [#49](https://github.com/DHBW-Smart-Rollerz/simulation/issues/49)
 - **To do:**
   - Add an `event` launch argument and per-event parameter files.
   - Add seed-based randomisation of: obstacle positions and sizes, dynamic obstacle triggers, pedestrian presence and side, parking occupancy, marking gaps, lane width, and sign distances inside their intervals.
@@ -605,6 +651,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-01: Ground-truth interfaces (P1, M)
 
+- **Issue:** [#50](https://github.com/DHBW-Smart-Rollerz/simulation/issues/50)
 - The ego pose and the 4 wheel contact points, taken from Gazebo poses. `/tf` already carries link poses through the PosePublisher.
 - Track geometry: lane polygons, line polylines with type, element zones, stop and give-way lines, crosswalk areas, parking-spot polygons, landmark positions, speed-limit intervals, and the designated route (TRK-08). These come from the `Road` object.
 - Actor states: dynamic obstacles and pedestrians.
@@ -612,6 +659,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-02: Laps, time limits and distance (P1, S)
 
+- **Issue:** [#51](https://github.com/DHBW-Smart-Rollerz/simulation/issues/51)
 - Count laps when the start line is crossed along the designated route.
 - Timers: Free Drive 2:00; Obstacle Course 5:00 and 3 laps; Navigation 3:00 + 3:00.
 - Distance travelled, from integrated ground-truth odometry (Free Drive score, Navigation denominator).
@@ -619,6 +667,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-03: Lane departure (P1, M)
 
+- **Issue:** [#52](https://github.com/DHBW-Smart-Rollerz/simulation/issues/52)
 - **Rule:** Crossing the lane markings with **two or more wheels** is a penalty: Free Drive 5 m, Navigation 1 m, Obstacle Course −2 (at most 10).
 - Detect it from the wheel contact points against the right-lane polygon.
 - Exceptions: allowed overtaking, the barred-area bypass, and parking manoeuvres (Reg. 7.4).
@@ -626,6 +675,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-04: Collisions (P1, S)
 
+- **Issue:** [#53](https://github.com/DHBW-Smart-Rollerz/simulation/issues/53)
 - Add contact sensors on obstacles, signs and pedestrians, or ego-chassis contacts filtered by the other entity's name.
 - Penalties:
   - Obstacle: −10 element evaluation.
@@ -635,6 +685,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-05: Intersection evaluation (P1, M)
 
+- **Issue:** [#54](https://github.com/DHBW-Smart-Rollerz/simulation/issues/54)
 - Stop line: standstill **≥ 3 s**. Give-way line: **≥ 1 s**. In both cases the vehicle front must **not cross** the line and must be **≤ 150 mm** from it.
 - Correct direction: straight if there is no mandatory turn; otherwise the turn shown by the sign and arrow.
 - Right of way of a dynamic obstacle inside the Abb. 6 area.
@@ -647,11 +698,13 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-06: Crosswalk evaluation (P1, S)
 
+- **Issue:** [#55](https://github.com/DHBW-Smart-Rollerz/simulation/issues/55)
 - With a pedestrian: stop ≥ 3 s, ≤ 150 mm before the crosswalk, wait until the pedestrian has cleared → +15. Collision → −10.
 - Without a pedestrian: **no** full stop → +5, otherwise 0.
 
 ### REF-07: Parking evaluation (P1, M)
 
+- **Issue:** [#56](https://github.com/DHBW-Smart-Rollerz/simulation/issues/56)
 - Full stop with **all wheels inside a valid spot**, and **all indicators** flashing at least once. The position is checked at the first flash.
 - The start of the manoeuvre must be signalled with the indicator on the spot's side.
 - One attempt per lap. A second attempt is penalised (0 points: "more than one parking manoeuvre").
@@ -661,12 +714,14 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-08: Indicator and brake-light evaluation (P1, M)
 
+- **Issue:** [#57](https://github.com/DHBW-Smart-Rollerz/simulation/issues/57)
 - Requires VEH-01.
 - **Indicators:** expected on lane changes (overtaking, barred area), turns and parking. Check frequency ≤ 2 Hz, 50 % duty cycle and initial state on. False use costs −2 (at most 10).
 - **Brake light:** expected whenever the vehicle is actively decelerating. A "faulty activation" (lit without braking, or not lit while braking) costs 2.5 m in Free Drive, at most 3 times. The deceleration threshold has to be defined (see Open Questions).
 
 ### REF-09: Overtaking, no-passing, barred area and RC mode (P1, M)
 
+- **Issue:** [#58](https://github.com/DHBW-Smart-Rollerz/simulation/issues/58)
 - **Static obstacle passed:** +10. **Dynamic obstacle passed:** +15. Merging distance > 2 m gives 0. Passing inside an intersection gives 0.
 - **No-passing zone:** the solid line was not crossed **and** the distance to the obstacle stayed ≥ 300 mm → +5. Distance < 300 mm → 0. Solid line crossed with more than 1 wheel → −10.
 - **Barred area:** not entered → +10. Oncoming obstacle: right of way respected → +5.
@@ -674,18 +729,21 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### REF-10: Speed limits (P2, S)
 
+- **Issue:** [#59](https://github.com/DHBW-Smart-Rollerz/simulation/issues/59)
 - Speed limits are signed in km/h and must be scaled 1:10, so a 30 km/h sign means 3 km/h ≈ **0.833 m/s** for the car.
 - Each violation costs −5 in the Obstacle Course.
 - The "violation" logic still needs to be defined: for example, an episode above the limit by more than a tolerance (see Open Questions).
 
 ### REF-11: Navigation Course evaluation (P2, S)
 
+- **Issue:** [#60](https://github.com/DHBW-Smart-Rollerz/simulation/issues/60)
 - A landmark counts as **successfully visited** once the car has *fully passed* both of its signs **and** all lower IDs were visited before. Visits out of order do not count; visits in RC mode do not count.
 - Primary rank: the number of landmarks successfully visited.
 - Score = `BasePoints · Multiplier · MinDistance / (Distance + ΣPenalties)`. `MinDistance` is computed from the track graph as the shortest path through landmarks 0 → N.
 
 ### REF-12: Output and visualisation (P2, S)
 
+- **Issue:** [#61](https://github.com/DHBW-Smart-Rollerz/simulation/issues/61)
 - Publish live events on a topic (`/referee/events`) and RViz markers (zones, lines, the current element, the next landmark).
 - Write an end-of-run report as JSON or Markdown with: seed, track, event, laps, per-element evaluations, penalties, multipliers and the final score.
 - Optional: a simple Gazebo GUI overlay showing the time, laps and score.
@@ -696,6 +754,7 @@ A new `referee` node (or a set of nodes) that uses **ground truth** (Gazebo pose
 
 ### TOOL-01: Road validator ("rule linter") (P1, M)
 
+- **Issue:** [#62](https://github.com/DHBW-Smart-Rollerz/simulation/issues/62)
 A pure-Python checker that runs on `Road` objects. It can run in CI and as a CLI, for example `python -m simulation.groundtruth.road.validate models/roads/<name>`. It checks at least:
 
 | Check | Rule |
@@ -724,11 +783,13 @@ A pure-Python checker that runs on `Road` objects. It can run in CI and as a CLI
 
 ### TOOL-02: Track preview and documentation (P3, S)
 
+- **Issue:** [#63](https://github.com/DHBW-Smart-Rollerz/simulation/issues/63)
 - Add a CLI that renders a road to PNG with sign, obstacle and landmark overlays, without starting Gazebo. This makes it quick to review new tracks.
 - Add a README section that lists every DSL element and its parameters, linked to the rule section it implements.
 
 ### TOOL-03: Sign mesh dimension check (P3, S)
 
+- **Issue:** [#64](https://github.com/DHBW-Smart-Rollerz/simulation/issues/64)
 - Verify the existing sign meshes against Abb. 18 and Abb. 19: plate sizes on the 50 mm grid, and the plate's lower edge about **150 mm** above the ground. Also check that the collision boxes in `SignTuple` match the meshes.
 
 ---
@@ -756,13 +817,13 @@ Dependencies to keep in mind:
 
 These points cannot be decided from the regulations or the code alone. Clarify them with the team or, where marked, with the commission.
 
-1. **Interfaces of the real car:** Which ROS topics and message types does the Smarty stack use for (a) light commands (brake, indicators, RC light), (b) RC-mode state, (c) event-selection and mapping-end buttons, (d) start-gate detection? The simulation should mirror these exactly (VEH-01 … VEH-03, EVT-01).
-2. **Target competition (decided):** The target is the **2027 competition**. The 2026 regulations are the newest available ruleset and stay the basis of this document. Items marked "mandatory from 2027" (headlights, taillights, RC-mode speaker) are treated as part of VEH-01 and VEH-02, both P1. Re-check this document when the 2027 regulations are published.
+1. **Interfaces of the real car:** Which ROS topics and message types does the Smarty stack use for (a) light commands (brake, indicators, RC light), (b) RC-mode state, (c) event-selection and mapping-end buttons, (d) start-gate detection? The simulation should mirror these exactly (VEH-01 … VEH-03, EVT-01). ([#65](https://github.com/DHBW-Smart-Rollerz/simulation/issues/65))
+2. **Target competition (decided):** The target is the **2027 competition**. The 2026 regulations are the newest available ruleset and stay the basis of this document. Items marked "mandatory from 2027" (headlights, taillights, RC-mode speaker) are treated as part of VEH-01 and VEH-02, both P1. Re-check this document when the 2027 regulations are published. ([#70](https://github.com/DHBW-Smart-Rollerz/simulation/issues/70))
 3. **Pedestrian islands (decided):** Keep `TrafficIsland` as is, at low priority (ELEM-09, P3). Revisit if the 2027 regulations describe islands again.
-4. **Referee thresholds that the rules leave open:** speed-limit tolerance and the definition of a "violation episode" (REF-10); the deceleration threshold for a "faulty brake light" (REF-08); the exact geometry of the Abb. 6 right-of-way area (REF-05).
-5. **Dynamic actor implementation:** Pose-driven kinematic models through a ROS node (portable, simple) or a custom gz system plugin in C++ (more accurate, but adds a C++ build to an `ament_python` package)? The recommendation is to start pose-driven.
-6. **Start-gate QR code content:** Does the stack decode the gate's matrix barcode (Abb. 23) or only detect the gate opening? If it decodes it, the exact payload must be reproduced.
-7. **Landmark QR payloads:** Does the stack expect the exact payloads printed in Abb. 24, or only the numeric IDs?
+4. **Referee thresholds that the rules leave open:** speed-limit tolerance and the definition of a "violation episode" (REF-10); the deceleration threshold for a "faulty brake light" (REF-08); the exact geometry of the Abb. 6 right-of-way area (REF-05). ([#66](https://github.com/DHBW-Smart-Rollerz/simulation/issues/66))
+5. **Dynamic actor implementation:** Pose-driven kinematic models through a ROS node (portable, simple) or a custom gz system plugin in C++ (more accurate, but adds a C++ build to an `ament_python` package)? The recommendation is to start pose-driven. ([#67](https://github.com/DHBW-Smart-Rollerz/simulation/issues/67))
+6. **Start-gate QR code content:** Does the stack decode the gate's matrix barcode (Abb. 23) or only detect the gate opening? If it decodes it, the exact payload must be reproduced. ([#68](https://github.com/DHBW-Smart-Rollerz/simulation/issues/68))
+7. **Landmark QR payloads:** Does the stack expect the exact payloads printed in Abb. 24, or only the numeric IDs? ([#69](https://github.com/DHBW-Smart-Rollerz/simulation/issues/69))
 
 ---
 

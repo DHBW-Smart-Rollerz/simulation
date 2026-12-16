@@ -182,8 +182,23 @@ def draw_blocked_area(ctx, frame: Polygon):
     v = Vector(Vector(points[0]) - Vector(points[3]))
     start = Vector(points[3])
     STRIPES_ANGLE = math.radians(27)
-    STRIPES_GAP = 0.15
-    draw_blocked_stripes(ctx, v, start, left, points, STRIPES_ANGLE, STRIPES_GAP)
+    # Reg. 5.6 / Abb. 8: the 150 mm gap between two stripes is measured along
+    # the lane boundary. draw_blocked_stripes expects the distance between the
+    # start points of two stripes, so add the stripe's footprint on the boundary.
+    stripes_distance = Config.BARRED_AREA_STRIPE_GAP + (
+        Config.BARRED_AREA_STRIPE_WIDTH / math.sin(STRIPES_ANGLE)
+    )
+    draw_blocked_stripes(
+        ctx,
+        v,
+        start,
+        left,
+        points,
+        STRIPES_ANGLE,
+        stripes_distance,
+        stripe_width=Config.BARRED_AREA_STRIPE_WIDTH,
+        outline_width=Config.BARRED_AREA_OUTLINE_WIDTH,
+    )
 
 
 def draw_zebra_crossing(
@@ -302,6 +317,8 @@ def draw_blocked_stripes(
     points: List[Point],
     angle: float,
     gap: float,
+    stripe_width: float = 0.02,
+    outline_width: float | None = None,
 ):
     """Draw white stripes onto the ground.
 
@@ -314,7 +331,11 @@ def draw_blocked_stripes(
         line: End points of the stripes are on this line.
         points: List of points of the polygon frame.
         angle: Angle of the stripes.
-        gap: Gap between the stripes.
+        gap: Distance between the start points of two neighbouring stripes,
+            measured along v.
+        stripe_width: Width of the stripes.
+        outline_width: Width of the outline. If None, the context's current
+            line width is used.
     """
     ctx.save()
 
@@ -325,14 +346,18 @@ def draw_blocked_stripes(
 
     for point in points:
         ctx.line_to(point.x, point.y)
+    if outline_width is not None:
+        ctx.set_line_width(outline_width)
     ctx.stroke_preserve()
     ctx.clip()
 
-    ctx.set_line_width(0.02)
+    ctx.set_line_width(stripe_width)
     while True:
         start += v
         p = Point(start + stripe)
-        end = line.intersection(Line([start, p]))
+        # Line only delegates attribute access to its shapely LineString, so the
+        # argument has to be unwrapped for shapely 2.
+        end = line.intersection(Line([start, p])._linestring)
         if end.is_empty:
             break
         ctx.move_to(end.x, end.y)

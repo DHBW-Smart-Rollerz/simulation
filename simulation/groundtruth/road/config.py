@@ -22,6 +22,13 @@ class Config:
     CROSSWALK_WAITING_AREA_LENGTH = 0.45
     # 0.3 - 0.5 from the edge of the stripes according to regulations
     CROSSWALK_SIGN_DISTANCE_INTERVALL = (0.3, 0.5)
+    # Barred area (Reg. 5.6, Abb. 8): at most 2000 mm long along the outer lane
+    # marking, outline 18-20 mm wide, diagonal stripes 36-40 mm wide, separated
+    # by 150 mm gaps measured along the lane boundary.
+    BARRED_AREA_MAX_LENGTH = 2.0
+    BARRED_AREA_OUTLINE_WIDTH = 0.02
+    BARRED_AREA_STRIPE_WIDTH = 0.038
+    BARRED_AREA_STRIPE_GAP = 0.15
 
     @staticmethod
     def _interpolate(interval, rand):
