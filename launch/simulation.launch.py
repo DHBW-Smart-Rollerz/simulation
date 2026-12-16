@@ -1,8 +1,6 @@
 import os
 
 from ament_index_python import get_package_share_directory
-from launch_ros.actions import Node
-
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -12,14 +10,14 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 
 
-def generate_launch_description():
-    """
-    Generate the launch description.
+def generate_launch_description() -> LaunchDescription:
+    """Generate the launch description.
 
     Returns:
-        LaunchDescription -- The launch description.
+        The launch description.
     """
     python_executable = os.getenv("PYTHON_EXECUTABLE", "/usr/bin/python3")
     pkg_ros_gz_sim = get_package_share_directory("ros_gz_sim")
@@ -76,7 +74,7 @@ def generate_launch_description():
                         "config_file": os.path.join(
                             pkg_simulation, "config", "ros_gz_bridge.yaml"
                         ),
-                        "qos_overrides./tf_static.publisher.durability": "transient_local",
+                        "qos_overrides./tf_static.publisher.durability": "transient_local",  # noqa: E501
                         "qos_overrides./tf.publisher.durability": "transient_local",
                     }
                 ],

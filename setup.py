@@ -34,7 +34,7 @@ setup(
     tests_require=["pytest"],
     entry_points={
         "console_scripts": [
-            f"robot_description_publisher = {package_name}.robot_description_publisher:main",
+            f"robot_description_publisher = {package_name}.robot_description_publisher:main",  # noqa: E501
             f"car_control_bridge = {package_name}.car_control_bridge:main",
             f"car_sensor_bridge = {package_name}.car_sensor_bridge:main",
             f"world_spawner = {package_name}.world_spawner:main",

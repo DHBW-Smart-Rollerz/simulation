@@ -32,7 +32,7 @@ pytest test/test_world_spawner_spawn.py                 # needs a sourced ROS en
 python -m simulation.groundtruth.road.sections.test     # unittest suite for road geometry
 ```
 
-Lint and format: `pre-commit run --all-files`, which runs ruff-check --fix, ruff-format, the standard hooks and ament_uncrustify. `.pre-commit-config.yaml` refers to a `ruff.toml` that is **not in the repo**, so ruff uses its defaults. `test/` also contains the ament `flake8`, `pep257` and `copyright` tests, which run under `colcon test`.
+Lint and format: `pre-commit run --all-files`, which runs ruff-check --fix, ruff-format, the standard hooks and ament_uncrustify. The package `ruff.toml` extends the strict workspace-wide `smarty_workspace/ruff.toml` and excludes `simulation/groundtruth/` (with `force-exclude`), because ruff's auto-fixes break that ported code (sorting the imports in `road/sections/__init__.py` causes a circular import and the road no longer spawns). `test/` also contains the ament `flake8`, `pep257` and `copyright` tests, which run under `colcon test`.
 
 Windows note: this repo is checked out on Windows here, but building and running it needs Linux with ROS 2 Jazzy and Gazebo, for example native Ubuntu 24.04 or WSL2. Pure-Python parts (the `groundtruth` geometry and road code, `render_cache`) can be edited and unit-tested without ROS if `shapely`, `numpy`, `scipy`, `pycairo` and `pyquaternion` are installed.
 

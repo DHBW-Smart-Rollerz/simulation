@@ -31,7 +31,7 @@ class KeyboardControl(rclpy.node.Node):
 
         self.get_logger().info("KeyboardControl initialized")
 
-    def load_ros_params(self):
+    def load_ros_params(self) -> None:
         """Gets the parameters from the ROS parameter server."""
         self.declare_parameters(
             namespace="",
@@ -50,7 +50,7 @@ class KeyboardControl(rclpy.node.Node):
         self.velocity_topic = self.get_parameter("velocity_topic").value
         self.keypress_topic = self.get_parameter("keypress_topic").value
 
-    def init_publisher_and_subscriber(self):
+    def init_publisher_and_subscriber(self) -> None:
         """Initializes the subscribers and publishers."""
         self.steering_angle_publisher = self.create_publisher(
             std_msgs.msg.Int16,
@@ -75,7 +75,7 @@ class KeyboardControl(rclpy.node.Node):
             qos_profile=1,
         )
 
-    def update_control_commands(self):
+    def update_control_commands(self) -> None:
         if self.key_pressed in (87, 16777235):  # w, arrow up
             self.velocity = min(
                 self.max_velocity,
@@ -109,7 +109,7 @@ class KeyboardControl(rclpy.node.Node):
                     self.steering_angle + self.steering_angle_increment,
                 )
 
-    def publish_control_commands(self):
+    def publish_control_commands(self) -> None:
         """Publishes the steering angle and velocity commands."""
         steering_angle_msg = std_msgs.msg.Int16()
         velocity_msg = std_msgs.msg.Float32()
@@ -119,22 +119,21 @@ class KeyboardControl(rclpy.node.Node):
         self.steering_angle_publisher.publish(steering_angle_msg)
         self.velocity_publisher.publish(velocity_msg)
 
-    def keypress_callback(self, msg: std_msgs.msg.Float32):
+    def keypress_callback(self, msg: std_msgs.msg.Int32) -> None:
         self.key_pressed = msg.data
 
-    def control_loop(self):
+    def control_loop(self) -> None:
         """Control loop executed by the timer."""
         self.update_control_commands()
         self.publish_control_commands()
         self.key_pressed = None
 
 
-def main(args=None):
-    """
-    Main function to start the KeyboardControl.
+def main(args: list[str] | None = None) -> None:
+    """Main function to start the KeyboardControl.
 
-    Keyword Arguments:
-        args -- Launch arguments (default: {None})
+    Args:
+        args: Command-line arguments passed to rclpy.init().
     """
     rclpy.init(args=args)
     node = KeyboardControl()

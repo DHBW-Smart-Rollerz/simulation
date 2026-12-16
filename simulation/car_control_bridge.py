@@ -33,7 +33,7 @@ class CarControlBridge(rclpy.node.Node):
 
         self.get_logger().info("CarControlBridge initialized")
 
-    def load_ros_params(self):
+    def load_ros_params(self) -> None:
         """Gets the parameters from the ROS parameter server."""
         self.declare_parameters(
             namespace="",
@@ -50,7 +50,7 @@ class CarControlBridge(rclpy.node.Node):
         self.car_control_topic = self.get_parameter("car_control_topic").value
         self.publish_frequency = self.get_parameter("publish_frequency").value
 
-    def init_publisher_and_subscriber(self):
+    def init_publisher_and_subscriber(self) -> None:
         """Initializes the subscribers and publishers."""
         self.steering_angle_subscriber = self.create_subscription(
             std_msgs.msg.Int16,
@@ -71,25 +71,23 @@ class CarControlBridge(rclpy.node.Node):
             qos_profile=10,
         )
 
-    def steering_angle_callback(self, msg: std_msgs.msg.Int16):
-        """
-        Callback function for the steering angle subscriber.
+    def steering_angle_callback(self, msg: std_msgs.msg.Int16) -> None:
+        """Callback function for the steering angle subscriber.
 
-        Arguments:
-            msg -- The received message.
+        Args:
+            msg: The received message.
         """
         self.steering_angle = float(msg.data)
 
-    def velocity_callback(self, msg: std_msgs.msg.Float32):
-        """
-        Callback function for the velocity subscriber.
+    def velocity_callback(self, msg: std_msgs.msg.Float32) -> None:
+        """Callback function for the velocity subscriber.
 
-        Arguments:
-            msg -- The received message.
+        Args:
+            msg: The received message.
         """
         self.velocity = msg.data
 
-    def publish_control_command(self):
+    def publish_control_command(self) -> None:
         """Publishes the control command as a Twist to the Gazebo simulation."""
         msg = geometry_msgs.msg.Twist()
         msg.linear.x = self.velocity
@@ -98,12 +96,11 @@ class CarControlBridge(rclpy.node.Node):
         self.control_command_publisher.publish(msg)
 
 
-def main(args=None):
-    """
-    Main function to start the CarControlBridge.
+def main(args: list[str] | None = None) -> None:
+    """Main function to start the CarControlBridge.
 
-    Keyword Arguments:
-        args -- Launch arguments (default: {None})
+    Args:
+        args: Command-line arguments passed to rclpy.init().
     """
     rclpy.init(args=args)
     node = CarControlBridge()

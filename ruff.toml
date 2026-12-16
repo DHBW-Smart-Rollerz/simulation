@@ -1,0 +1,16 @@
+# Package-level Ruff config: inherits the workspace-wide rules from
+# smarty_workspace/ruff.toml and only adjusts what is specific to this package.
+extend = "../../ruff.toml"
+
+# simulation/groundtruth is road-generation code ported from the KITcar simulation.
+# Ruff's automatic fixes break it (e.g. re-sorting imports in road/sections/__init__.py
+# causes a circular import and the road no longer spawns in Gazebo), so it is not linted.
+extend-exclude = ["simulation/groundtruth"]
+# Also honor the exclude when a file path is passed explicitly (editor, pre-commit).
+force-exclude = true
+
+[lint]
+# os.path is the usual style in ROS 2 launch files and setup.py, and the paths here are
+# passed on as strings (launch arguments, setuptools, road.load, str.split), so
+# switching to pathlib would only add str() wrappers without any benefit.
+extend-ignore = ["PTH"]
