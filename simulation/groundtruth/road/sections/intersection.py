@@ -2,6 +2,7 @@
 
 import functools
 import math
+import random
 from dataclasses import dataclass
 from typing import List, Tuple
 
@@ -60,6 +61,15 @@ class Intersection(RoadSection):
         turn (int) = Intersection.STRAIGHT: Direction in which the road continues.
         rule (int) = Intersection.EQUAL: Priority-rule at intersection.
         size (float) = 1.8: Length of the crossing roads.
+        sign_distance (float) = None: Distance of the priority, yield and stop
+            signs from the intersection, measured to the front face of the sign
+            plate. Randomly chosen inside the regulation interval if None.
+        turn_sign_distance (float) = None: Same for the mandatory turn signs.
+        surface_marking_distance (float) = None: Distance of the turn arrows on
+            the road from the intersection. Randomly chosen inside the
+            regulation interval if None.
+        sign_road_padding (float) = None: Lateral distance of all signs from the
+            road edge. Randomly chosen inside the regulation interval if None.
     """
 
     TYPE = road_section_type.INTERSECTION
@@ -100,9 +110,31 @@ class Intersection(RoadSection):
     """Size of intersection (from one side to the other)."""
     exit_direction: int = None
     """Optional parameter to overwrite the visible turning direction."""
+    sign_distance: float | None = None
+    """Distance of priority/yield/stop signs from the intersection [m]."""
+    turn_sign_distance: float | None = None
+    """Distance of mandatory turn signs from the intersection [m]."""
+    surface_marking_distance: float | None = None
+    """Distance of turn arrows on the road from the intersection [m]."""
+    sign_road_padding: float | None = None
+    """Lateral distance of the signs from the road edge [m]."""
 
     def __post_init__(self):
         super().__post_init__()
+        # Draw from the seeded random module so tracks vary but stay
+        # reproducible with the road seed. Always draw all values, so the
+        # random sequence of later sections does not depend on which ones
+        # were passed explicitly.
+        draws = [random.random() for _ in range(4)]
+        if self.sign_distance is None:
+            self.sign_distance = Config.get_prio_sign_dist(draws[0])
+        if self.turn_sign_distance is None:
+            self.turn_sign_distance = Config.get_turn_sign_dist(draws[1])
+        if self.surface_marking_distance is None:
+            self.surface_marking_distance = Config.get_surface_mark_dist(draws[2])
+        if self.sign_road_padding is None:
+            self.sign_road_padding = Config.get_sign_road_padding(draws[3])
+
         self._alpha = self.angle - math.pi / 2
         self._closing = self.closing
 
@@ -203,26 +235,26 @@ class Intersection(RoadSection):
 
     def cp_sign_south(self, sign_dist):
         return Vector(self.z - self.x + self.u) - Vector(
-            self._sign_pole_dist(sign_dist), Config.get_sign_road_padding()
+            self._sign_pole_dist(sign_dist), self.sign_road_padding
         )
 
     def cp_surface_south(self):
         return Vector(self.z - self.x + 0.5 * self.u) - Vector(
-            Config.get_surface_mark_dist() + Config.TURN_SF_MARK_LENGTH / 2, 0
+            self.surface_marking_distance + Config.TURN_SF_MARK_LENGTH / 2, 0
         )
 
     def cp_sign_west(self, sign_dist):
         return (
             Vector(self.z - self.x - self.u)
             - Vector(self._sign_pole_dist(sign_dist) * 1 / abs(self.u) * self.u)
-            - Vector(Config.get_sign_road_padding() * 1 / abs(self.v) * self.v)
+            - Vector(self.sign_road_padding * 1 / abs(self.v) * self.v)
         )
 
     def cp_surface_west(self):
         return (
             Vector(self.z - 0.5 * self.x - self.u)
             - Vector(
-                (Config.get_surface_mark_dist() + Config.TURN_SF_MARK_LENGTH / 2)
+                (self.surface_marking_distance + Config.TURN_SF_MARK_LENGTH / 2)
                 * 1
                 / abs(self.u)
                 * self.u
@@ -232,21 +264,21 @@ class Intersection(RoadSection):
 
     def cp_sign_north(self, sign_dist):
         return Vector(self.z + self.x - self.u) + Vector(
-            self._sign_pole_dist(sign_dist), Config.get_sign_road_padding()
+            self._sign_pole_dist(sign_dist), self.sign_road_padding
         )
 
     def cp_sign_east(self, sign_dist):
         return (
             Vector(self.z + self.x + self.u)
             + Vector(self._sign_pole_dist(sign_dist) * 1 / abs(self.u) * self.u)
-            + Vector(Config.get_sign_road_padding() * 1 / abs(self.v) * self.v)
+            + Vector(self.sign_road_padding * 1 / abs(self.v) * self.v)
         )
 
     def cp_surface_east(self):
         return (
             Vector(self.z + 0.5 * self.x + self.u)
             + Vector(
-                (Config.get_surface_mark_dist() + Config.TURN_SF_MARK_LENGTH / 2)
+                (self.surface_marking_distance + Config.TURN_SF_MARK_LENGTH / 2)
                 * 1
                 / abs(self.u)
                 * self.u
@@ -551,7 +583,7 @@ class Intersection(RoadSection):
             signs.append(
                 TrafficSign(
                     TrafficSign.TURN_LEFT,
-                    *self.cp_sign_south(Config.get_turn_sign_dist()).xy,
+                    *self.cp_sign_south(self.turn_sign_distance).xy,
                 )
             )
             if self.rule != Intersection.YIELD:
@@ -559,7 +591,7 @@ class Intersection(RoadSection):
                 signs.append(
                     TrafficSign(
                         TrafficSign.TURN_RIGHT,
-                        *self.cp_sign_west(Config.get_turn_sign_dist()).xy,
+                        *self.cp_sign_west(self.turn_sign_distance).xy,
                         angle=self._alpha - 0.5 * math.pi,
                         visible=False,
                     )
@@ -569,7 +601,7 @@ class Intersection(RoadSection):
             signs.append(
                 TrafficSign(
                     TrafficSign.TURN_RIGHT,
-                    *self.cp_sign_south(Config.get_turn_sign_dist()).xy,
+                    *self.cp_sign_south(self.turn_sign_distance).xy,
                 )
             )
             if self.rule != Intersection.YIELD:
@@ -577,7 +609,7 @@ class Intersection(RoadSection):
                 signs.append(
                     TrafficSign(
                         TrafficSign.TURN_LEFT,
-                        *self.cp_sign_east(Config.get_turn_sign_dist()).xy,
+                        *self.cp_sign_east(self.turn_sign_distance).xy,
                         angle=self._alpha + 0.5 * math.pi,
                         visible=False,
                     )
@@ -593,13 +625,13 @@ class Intersection(RoadSection):
             signs.append(
                 TrafficSign(
                     type_map[self.rule],
-                    *self.cp_sign_south(Config.get_prio_sign_dist(1)).xy,
+                    *self.cp_sign_south(self.sign_distance).xy,
                 )
             )
             signs.append(
                 TrafficSign(
                     type_map[self.rule],
-                    *self.cp_sign_north(Config.get_prio_sign_dist(1)).xy,
+                    *self.cp_sign_north(self.sign_distance).xy,
                     angle=math.pi,
                     visible=False,
                 )
@@ -620,7 +652,7 @@ class Intersection(RoadSection):
             signs.append(
                 TrafficSign(
                     type_map_opposite[self.rule],
-                    *self.cp_sign_west(Config.get_prio_sign_dist(1)).xy,
+                    *self.cp_sign_west(self.sign_distance).xy,
                     angle=self._alpha - 0.5 * math.pi,
                     visible=False,
                 )
@@ -628,7 +660,7 @@ class Intersection(RoadSection):
             signs.append(
                 TrafficSign(
                     type_map_opposite[self.rule],
-                    *self.cp_sign_east(Config.get_prio_sign_dist(1)).xy,
+                    *self.cp_sign_east(self.sign_distance).xy,
                     angle=self._alpha + 0.5 * math.pi,
                     visible=False,
                 )
